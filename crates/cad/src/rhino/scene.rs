@@ -245,7 +245,7 @@ pub fn build(a: &Archive, model: &Model, limits: &Limits) -> Scene {
         generator: None,
         warnings,
         details,
-        neighbours: Vec::new(),
+        ..Default::default()
     };
     scene
 }

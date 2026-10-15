@@ -27,6 +27,7 @@ mod json;
 mod loader;
 mod materials;
 mod meshes;
+mod sizes;
 mod thumbnail;
 mod vrm;
 mod write;

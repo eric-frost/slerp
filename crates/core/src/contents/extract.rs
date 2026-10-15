@@ -314,7 +314,8 @@ fn write_file(
 pub fn list_text(contents: &Contents, flat: bool) -> String {
     use std::fmt::Write;
     let mut out = String::new();
-    let total: u64 = contents.items().iter().map(|i| i.size).sum();
+    // Pieces can share data, so only an archive's entries add up to a total.
+    let total: u64 = contents.items().iter().filter(|i| matches!(i.source, Source::Entry(_))).map(|i| i.size).sum();
     if !flat {
         let count = contents.items().len();
         let _ = match total {

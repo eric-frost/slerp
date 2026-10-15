@@ -6,7 +6,7 @@ use crate::data::{self, Neighbours, Origins};
 use crate::json::{NodeJ, Root};
 use crate::materials::{self, TexRefs};
 use crate::vrm::Vrm;
-use crate::{Ctx, anim, meshes};
+use crate::{Ctx, anim, meshes, sizes};
 use rayon::prelude::*;
 use slerp_scene::glam::{Mat4, Quat, Vec3};
 use slerp_scene::textures::DecodeOptions;
@@ -193,6 +193,13 @@ pub fn load_scene(path: &Path, bytes: &[u8], limits: &Limits) -> Result<Scene, L
         },
     );
     let (meshes, skins, animations) = (meshes?, skins?, animations?);
+    info.mesh_bytes = mesh_ids.iter().map(|&m| sizes::mesh_bytes(&root, &root.meshes[m])).collect();
+    info.clip_bytes = anim_ids
+        .iter()
+        .zip(&animations)
+        .filter(|(_, a)| a.is_some())
+        .map(|(&a, _)| sizes::clip_bytes(&root, &root.animations[a]))
+        .collect();
 
     // 6. Materials, now that it's known which textures loaded.
     let refs = TexRefs { root: &root, of_texture: decoded.of_texture };

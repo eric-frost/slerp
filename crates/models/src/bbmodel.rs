@@ -311,7 +311,7 @@ pub fn load(path: &Path, bytes: &[u8], limits: &Limits) -> Result<Loaded, LoadEr
         generator: Some("Blockbench".into()),
         warnings: b.warnings,
         details,
-        neighbours: Vec::new(),
+        ..Default::default()
     };
     Ok(Loaded::Scene(Box::new(b.scene)))
 }

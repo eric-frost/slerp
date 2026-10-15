@@ -148,7 +148,7 @@ pub fn cube(bytes: &[u8]) -> Result<Parsed, LoadError> {
         generator: None,
         warnings,
         details,
-        neighbours: Vec::new(),
+        ..Default::default()
     };
     Ok(Parsed { info, curves, lattice })
 }

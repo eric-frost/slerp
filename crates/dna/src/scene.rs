@@ -252,7 +252,7 @@ pub(crate) fn build(main: &DnaData, body: Option<&DnaData>, opts: &Build) -> Res
             ("Blend shape channels".into(), main.channels.len().to_string()),
             ("Animated maps".into(), main.animated_maps.to_string()),
         ],
-        neighbours: Vec::new(),
+        ..Default::default()
     };
     Ok(Built { scene, head_joints, body_joints, channel_targets, sources })
 }

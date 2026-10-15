@@ -85,6 +85,12 @@ impl Layout {
     }
 }
 
+/// Bytes one element of an accessor takes in its buffer view, matrix
+/// column padding included; `None` for a type glTF doesn't have.
+pub fn element_bytes(acc: &AccessorJ) -> Option<u64> {
+    Layout::new(acc).ok().map(|l| l.elem_size as u64)
+}
+
 /// Reads accessors from resolved buffer views.
 pub struct Accessors<'a> {
     pub json: &'a [AccessorJ],

@@ -319,6 +319,9 @@ pub struct Item {
     /// WAD's lumps in their namespace or map folder).  Untrusted text.
     pub path: String,
     pub kind: ItemKind,
+    /// Bytes the item takes in its file: an archive entry's size, or for a
+    /// piece what the loader could tell (a texture's encoded picture, a
+    /// glTF mesh's or clip's accessors).  0 for a piece means unknown.
     pub size: u64,
     /// Facts known without reading the item (a composite texture's size).
     pub detail: String,

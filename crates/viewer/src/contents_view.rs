@@ -894,6 +894,9 @@ fn piece_facts(contents: &Contents, id: ItemId) -> Vec<(String, String)> {
     if !item.detail.is_empty() {
         facts.push(("About".into(), item.detail.clone()));
     }
+    if item.size > 0 {
+        facts.push(("Size in file".into(), super::bytes(item.size)));
+    }
     let formats: Vec<&str> = item.formats.iter().map(|f| f.label()).collect();
     facts.push((
         "Saves as".into(),
@@ -1703,17 +1706,24 @@ fn row_of(state: &State, node: usize, selected: bool) -> TreeRow {
     let n = &state.tree.nodes[node];
     let item = n.item.and_then(|id| state.contents.item(id));
     let folder = state.tree.is_folder(node).then(|| state.open.contains(&n.path) || !state.filter.is_empty());
-    let (kind, detail) = match (item, folder) {
+    // An archive's entries always have a size, even 0; a piece's 0 means
+    // its loader couldn't tell.
+    let (kind, detail, size) = match (item, folder) {
         (Some(it), _) => (
             it.kind.label().to_string(),
-            if it.size > 0 || (it.detail.is_empty() && matches!(it.source, slerp_core::contents::Source::Entry(_))) {
+            it.detail.clone(),
+            if it.size > 0 || matches!(it.source, slerp_core::contents::Source::Entry(_)) {
                 super::bytes(it.size)
             } else {
-                it.detail.clone()
+                String::new()
             },
         ),
-        (None, Some(_)) => (if n.map { "map".to_string() } else { String::new() }, count_words(n.count)),
-        (None, None) => (String::new(), String::new()),
+        (None, Some(_)) => (
+            if n.map { "map".to_string() } else { String::new() },
+            count_words(n.count),
+            if n.bytes > 0 { super::bytes(n.bytes) } else { String::new() },
+        ),
+        (None, None) => (String::new(), String::new(), String::new()),
     };
     let thumb = item.filter(|it| thumbs::has_thumb(it.kind)).and_then(|it| thumbs::row(state, it.id));
     TreeRow {
@@ -1722,6 +1732,7 @@ fn row_of(state: &State, node: usize, selected: bool) -> TreeRow {
         folder,
         kind,
         detail,
+        size,
         dim: item.is_some_and(|it| it.kind == ItemKind::Marker || it.locked),
         selected,
         thumb,
@@ -2199,11 +2210,14 @@ mod tests {
         let row = |path: &str| row_of(&state, node(&state, path), false);
         let r = row("PLAYPAL");
         assert_eq!(
-            (r.label.as_str(), r.kind.as_str(), r.detail.as_str(), r.folder),
-            ("PLAYPAL", "palette", "768 bytes", None)
+            (r.label.as_str(), r.kind.as_str(), r.detail.as_str(), r.size.as_str(), r.folder),
+            ("PLAYPAL", "palette", "", "768 bytes", None)
         );
         let r = row("MAP01");
-        assert_eq!((r.kind.as_str(), r.detail.as_str(), r.folder), ("map", "3 items", Some(false)));
+        assert_eq!(
+            (r.kind.as_str(), r.detail.as_str(), r.size.as_str(), r.folder),
+            ("map", "3 items", "24 bytes", Some(false))
+        );
         let r = row("Sprites");
         assert_eq!((r.kind.as_str(), r.folder), ("", Some(false)));
         // Markers are dim, and composite textures say their size.

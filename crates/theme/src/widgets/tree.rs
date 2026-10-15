@@ -24,8 +24,11 @@ pub struct TreeRow {
     pub folder: Option<bool>,
     /// Weak text in a column before the right edge (a kind).
     pub kind: String,
-    /// Weak text at the right edge (a size).
+    /// Weak text in a column before the size (a mesh's triangles).
     pub detail: String,
+    /// Weak text at the right edge: bytes, or empty when not known.  The
+    /// column takes no room while no row in view has one.
+    pub size: String,
     /// Drawn weaker, for things that hold nothing (markers).
     pub dim: bool,
     pub selected: bool,
@@ -176,8 +179,22 @@ pub fn tree(
             shown = first..last;
             let font: FontId = TextStyle::Body.resolve(ui.style());
             let painter = ui.painter_at(ui.clip_rect());
-            for i in first..last {
-                let r = row(i);
+            let rows: Vec<TreeRow> = (first..last).map(&mut row).collect();
+            let weak_width = |text: &str| {
+                if text.is_empty() {
+                    0.0
+                } else {
+                    painter.layout_no_wrap(text.to_string(), font.clone(), egui::Color32::WHITE).size().x
+                }
+            };
+            // The size column is at least as wide as "000 kB", so it stays
+            // put while scrolling, and wider when a size in view needs it;
+            // the detail column keeps its usual width only while some row
+            // in view has a detail.
+            let widest = rows.iter().map(|r| weak_width(&r.size)).fold(0.0, f32::max);
+            let size_w = if widest > 0.0 { widest.max(weak_width("000 kB")) } else { 0.0 };
+            let detail_min = if rows.iter().any(|r| !r.detail.is_empty()) { 84.0 } else { 0.0 };
+            for (i, r) in (first..last).zip(rows) {
                 let rect = row_rect(i);
                 let response = ui.interact(rect, id.with(i), Sense::click_and_drag());
                 let mods = ui.input(|i| i.modifiers);
@@ -210,7 +227,7 @@ pub fn tree(
                     hovered = Some(i);
                 }
 
-                // Draw: background, arrow, label, kind, detail.
+                // Draw: background, arrow, label, kind, detail, size.
                 let (bg, fg) = if r.selected {
                     (Some(palette.highlight), palette.highlighted_text)
                 } else if response.hovered() {
@@ -243,18 +260,12 @@ pub fn tree(
                 // The detail and kind columns are at least their usual width
                 // and grow to fit longer text (a mesh's "48,004 triangles"),
                 // up to half the row between them; the label gives way.
-                let right = rect.right() - 8.0;
-                let width_of = |text: &str| {
-                    if text.is_empty() {
-                        0.0
-                    } else {
-                        painter.layout_no_wrap(text.to_string(), font.clone(), weak).size().x
-                    }
-                };
+                let edge = rect.right() - 8.0;
+                let right = if size_w > 0.0 { edge - size_w - 10.0 } else { edge };
                 let room = (right - text_x) * 0.5;
-                let detail_full = width_of(&r.detail);
-                let detail_w = detail_full.clamp(84.0, room.max(84.0));
-                let kind_full = width_of(&r.kind);
+                let detail_full = weak_width(&r.detail);
+                let detail_w = detail_full.clamp(detail_min, room.max(detail_min));
+                let kind_full = weak_width(&r.kind);
                 let kind_w = kind_full.clamp(64.0, (room - detail_w).max(64.0));
                 let label_clip =
                     Rect::from_min_max(pos2(text_x, rect.top()), pos2(right - detail_w - kind_w - 12.0, rect.bottom()));
@@ -287,6 +298,9 @@ pub fn tree(
                 }
                 if !r.detail.is_empty() {
                     column(&r.detail, detail_full, right, detail_w);
+                }
+                if !r.size.is_empty() {
+                    column(&r.size, weak_width(&r.size), edge, size_w);
                 }
                 if focused && cursor == Some(i) {
                     painter.rect_stroke(

@@ -245,6 +245,12 @@ pub struct Info {
     /// tilesets.  The viewer watches them, so that it can reload when one
     /// changes on disk.
     pub neighbours: Vec<PathBuf>,
+    /// Bytes the file spends on each mesh and each clip, in the order of
+    /// [`Scene::meshes`] and [`Scene::animations`], where the format lets
+    /// the loader tell (a glTF's accessors); empty, or 0 for one, when
+    /// unknown.  Data that two of them share counts in both.
+    pub mesh_bytes: Vec<u64>,
+    pub clip_bytes: Vec<u64>,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -222,7 +222,7 @@ impl<'a> Parser<'a> {
             generator: None,
             warnings: std::mem::take(&mut self.b.warnings),
             details: Vec::new(),
-            neighbours: Vec::new(),
+            ..Default::default()
         };
         if !h.version.is_empty() {
             d.info.details.push(("Version".into(), format!("{} ({})", version, h.version)));

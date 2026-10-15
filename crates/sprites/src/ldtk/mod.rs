@@ -530,6 +530,7 @@ fn finish(
         warnings: files.warnings,
         details,
         neighbours: files.paths,
+        ..Default::default()
     };
     Ok(Ldtk {
         info,

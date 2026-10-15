@@ -359,7 +359,7 @@ pub fn load(bytes: &[u8], limits: &Limits) -> Result<Sprite, LoadError> {
             ("Layers".into(), sprite.layers.len().to_string()),
             ("Tags".into(), sprite.clips.len().to_string()),
         ],
-        neighbours: Vec::new(),
+        ..Default::default()
     };
     if pixel_w > 0 && pixel_h > 0 && pixel_w != pixel_h {
         sprite.info.details.push(("Pixel ratio".into(), format!("{pixel_w}:{pixel_h}")));

@@ -338,6 +338,19 @@ fn push(c: &mut Contents, path: String, kind: ItemKind, detail: String, formats:
     id
 }
 
+/// Gives an item the bytes it takes in its file; 0 leaves it unknown.
+fn set_size(c: &mut Contents, id: ItemId, size: u64) {
+    if let Some(item) = c.items.get_mut(id.0) {
+        item.size = size;
+    }
+}
+
+/// The bytes a picture's encoded form takes in its file (a GLB's embedded
+/// PNG), when the loader kept where that is; 0 when it didn't.
+fn stored_size(t: &Texture) -> u64 {
+    t.source.original.as_ref().map_or(0, |o| o.len())
+}
+
 /// A name as one part of an item path: no slashes (which would make
 /// folders), no control characters, never empty.
 pub(crate) fn part_name(name: &str, fallback: impl FnOnce() -> String) -> String {
@@ -471,7 +484,8 @@ fn add_scene(c: &mut Contents, scene: &Scene) {
         if targets > 0 {
             detail += &format!(", {}", count(targets, "blend shape", "blend shapes"));
         }
-        push(c, path.clone(), ItemKind::Mesh, detail, glb(), Piece::Mesh(i));
+        let id = push(c, path.clone(), ItemKind::Mesh, detail, glb(), Piece::Mesh(i));
+        set_size(c, id, scene.info.mesh_bytes.get(i).copied().unwrap_or(0));
         for t in 0..targets.min(MAX_PER_KIND) {
             let target_name = mesh.target_names.get(t).map(String::as_str).unwrap_or("");
             let name = unique.name(&path, part_name(target_name, || format!("target {t}")));
@@ -503,7 +517,7 @@ fn add_scene(c: &mut Contents, scene: &Scene) {
     for (i, t) in scene.textures.iter().enumerate().take(MAX_PER_KIND) {
         let base = own_name(t).or_else(|| texture_names[i].take()).unwrap_or_else(|| format!("texture {i}"));
         let name = unique.name("Textures", part_name(&base, || format!("texture {i}")));
-        push(
+        let id = push(
             c,
             format!("Textures/{name}"),
             ItemKind::Texture,
@@ -511,12 +525,15 @@ fn add_scene(c: &mut Contents, scene: &Scene) {
             texture_formats(t),
             Piece::Texture(i),
         );
+        set_size(c, id, stored_size(t));
     }
 
     // 5. Clips, skeletons and expressions.
     for (i, a) in scene.animations.iter().enumerate().take(MAX_PER_KIND) {
         let name = unique.name("Animations", part_name(&a.name, || format!("clip {i}")));
-        push(c, format!("Animations/{name}"), ItemKind::Animation, seconds(a.duration), glb(), Piece::Animation(i));
+        let id =
+            push(c, format!("Animations/{name}"), ItemKind::Animation, seconds(a.duration), glb(), Piece::Animation(i));
+        set_size(c, id, scene.info.clip_bytes.get(i).copied().unwrap_or(0));
     }
     let parents = scene.parents();
     for (i, s) in scene.skins.iter().enumerate().take(MAX_PER_KIND) {
@@ -861,7 +878,15 @@ fn add_gallery(c: &mut Contents, pictures: &[slerp_scene::NamedImage]) {
     for (i, p) in pictures.iter().enumerate().take(MAX_PER_KIND) {
         let name = unique.name("Pictures", part_name(&p.name, || format!("picture {i}")));
         let detail = format!("{} × {}", p.texture.width(), p.texture.height());
-        push(c, format!("Pictures/{name}"), ItemKind::Picture, detail, picture_formats(&p.texture), Piece::Picture(i));
+        let id = push(
+            c,
+            format!("Pictures/{name}"),
+            ItemKind::Picture,
+            detail,
+            picture_formats(&p.texture),
+            Piece::Picture(i),
+        );
+        set_size(c, id, stored_size(&p.texture));
         c.held.gallery.push((p.name.clone(), p.texture.clone()));
     }
 }
@@ -875,7 +900,7 @@ fn add_material_file(c: &mut Contents, m: &MaterialAsset) {
         let slot = slots.iter().find(|(_, s)| *s == i).map(|(n, _)| n.to_string());
         let base = own_name(t).or(slot).unwrap_or_else(|| format!("texture {i}"));
         let name = unique.name("Textures", part_name(&base, || format!("texture {i}")));
-        push(
+        let id = push(
             c,
             format!("Textures/{name}"),
             ItemKind::Texture,
@@ -883,6 +908,7 @@ fn add_material_file(c: &mut Contents, m: &MaterialAsset) {
             texture_formats(t),
             Piece::Texture(i),
         );
+        set_size(c, id, stored_size(t));
     }
     c.held.textures = m.textures.clone();
     if let Some(p) = &m.preview {

@@ -245,6 +245,7 @@ pub fn load(format: SpriteFormat, path: &Path, bytes: &[u8], limits: &Limits) ->
         warnings,
         details,
         neighbours: files.paths,
+        ..Default::default()
     };
     Ok(Map { info, doc, tilesets, geometry, layer_images, listed, frames: vec![0.0] })
 }
