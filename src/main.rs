@@ -58,9 +58,11 @@ enum Command {
         #[arg(long)]
         part: Option<String>,
     },
-    /// Converts a 3D file Slerp opens (a model, level, Blender, Maya or 3ds
-    /// Max scene, MetaHuman DNA, a Doom map named with --part) to GLB.
-    /// Pictures keep their original files where glTF can hold them.
+    /// Converts a file Slerp opens to the format OUTPUT's extension names.
+    /// 3D files (models, levels, Blender, Maya and 3ds Max scenes, MetaHuman
+    /// DNA, a Doom map named with --part) become .glb, .obj, .stl or .ply;
+    /// pictures and textures become .png, .jpg, .webp, .exr, .hdr, .ktx2 or
+    /// .dds, the last two with every layer and cube face and new mips.
     Convert {
         input: PathBuf,
         output: PathBuf,
@@ -70,9 +72,15 @@ enum Command {
         /// Move the scene so the centre of its box is at the origin.
         #[arg(long)]
         centre: bool,
-        /// Write every picture as PNG rather than embedding original files.
-        #[arg(long)]
-        png: bool,
+        /// GLB pictures: stored (the original files where glTF can hold
+        /// them, else PNG), png, or ktx2 (Basis Universal, which GPUs load
+        /// without decompressing).
+        #[arg(long, default_value = "stored")]
+        pictures: String,
+        /// KTX2's codec for 8-bit pictures: uastc (better quality) or etc1s
+        /// (smaller).  Floating-point pictures are always UASTC HDR.
+        #[arg(long, default_value = "uastc")]
+        ktx2: String,
     },
     /// Lists or extracts what is inside a file: the lumps of a Doom WAD, the
     /// files of a PK3, PK7, Quake PAK, Godot PCK, Valve VPK or Build GRP;
@@ -128,8 +136,9 @@ enum ContentsAction {
         #[arg(long, short)]
         out: PathBuf,
         /// auto (each item's own choice: converted pictures, sounds and
-        /// music, original embedded pictures, meshes as GLB), raw, png, exr,
-        /// wav, mid, wad (a map as a WAD of its lumps) or glb.
+        /// music, original embedded pictures, meshes as GLB), raw, png, jpeg,
+        /// webp, exr, hdr, ktx2, dds, wav, mid, wad (a map as a WAD of its
+        /// lumps), glb, obj, stl or ply.
         #[arg(long, default_value = "auto")]
         format: String,
         /// GLB files of nodes and meshes: move them to the origin instead of
@@ -140,6 +149,12 @@ enum ContentsAction {
         /// moves.
         #[arg(long)]
         skeleton_only: bool,
+        /// GLB files' pictures: stored, png or ktx2.
+        #[arg(long, default_value = "stored")]
+        pictures: String,
+        /// KTX2's codec for 8-bit pictures: uastc or etc1s.
+        #[arg(long, default_value = "uastc")]
+        ktx2: String,
         /// Replace files that exist.
         #[arg(long)]
         force: bool,
@@ -186,8 +201,8 @@ fn main() -> ExitCode {
             exit_quietly_on_closed_pipe();
             info(&file, part.as_deref())
         }
-        Some(Command::Convert { input, output, part, centre, png }) => {
-            convert(&input, &output, part.as_deref(), centre, png)
+        Some(Command::Convert { input, output, part, centre, pictures, ktx2 }) => {
+            convert(&input, &output, part.as_deref(), centre, &pictures, &ktx2)
         }
         Some(Command::Contents { action }) => {
             exit_quietly_on_closed_pipe();
@@ -227,11 +242,33 @@ fn contents(action: ContentsAction) -> Result<(), String> {
             let _ = std::io::stdout().lock().write_all(text.as_bytes());
             Ok(())
         }
-        ContentsAction::Extract { file, items, out, format, force, markers, max_total, centre, skeleton_only } => {
-            let format = Format::parse(&format)
-                .ok_or_else(|| format!("unknown format {format:?}: use auto, raw, png, exr, wav, mid, wad or glb"))?;
-            let options =
-                ExtractOptions { format, force, max_total, markers, centre, skeleton_only, ..Default::default() };
+        ContentsAction::Extract {
+            file,
+            items,
+            out,
+            format,
+            force,
+            markers,
+            max_total,
+            centre,
+            skeleton_only,
+            pictures,
+            ktx2,
+        } => {
+            let format =
+                Format::parse(&format).ok_or_else(|| format!("unknown format {format:?}: see --help for the list"))?;
+            let (glb_pictures, ktx2) = picture_choices(&pictures, &ktx2)?;
+            let options = ExtractOptions {
+                format,
+                force,
+                max_total,
+                markers,
+                centre,
+                skeleton_only,
+                glb_pictures,
+                ktx2,
+                ..Default::default()
+            };
             let report = contents::extract_file(&file, &items, &out, &options)
                 .map_err(|e| format!("{}: {e}", file.display()))?;
             for (item, why) in &report.skipped {
@@ -601,16 +638,44 @@ fn info(file: &std::path::Path, part: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-/// `slerp convert`: loads the file as the viewer does and writes the scene
-/// with `slerp_core::gltf::write_glb`.
+/// The `--pictures` and `--ktx2` choices of `convert` and `contents extract`.
+fn picture_choices(
+    pictures: &str,
+    ktx2: &str,
+) -> Result<(slerp_core::contents::GlbPictures, slerp_core::contents::Ktx2Codec), String> {
+    use slerp_core::contents::{GlbPictures, Ktx2Codec};
+    let pictures = GlbPictures::parse(pictures)
+        .ok_or_else(|| format!("unknown --pictures {pictures:?}: use stored, png or ktx2"))?;
+    let ktx2 = match ktx2.to_ascii_lowercase().as_str() {
+        "uastc" => Ktx2Codec::Uastc,
+        "etc1s" => Ktx2Codec::Etc1s,
+        other => return Err(format!("unknown --ktx2 {other:?}: use uastc or etc1s")),
+    };
+    Ok((pictures, ktx2))
+}
+
+/// `slerp convert`: loads the file as the viewer does and writes it in
+/// the format the output's extension names, through
+/// `slerp_core::contents::convert`.
 fn convert(
     input: &std::path::Path,
     output: &std::path::Path,
     part: Option<&str>,
     centre: bool,
-    png: bool,
+    pictures: &str,
+    ktx2: &str,
 ) -> Result<(), String> {
-    use slerp_core::gltf::{GlbOptions, Placement, Selection, write_glb};
+    use slerp_core::contents::{ExtractOptions, Format};
+    let ext = output.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    let format = Format::parse(&ext)
+        .filter(|f| !matches!(f, Format::Auto | Format::Raw | Format::Wav | Format::Mid | Format::Wad))
+        .ok_or_else(|| {
+            format!(
+                "{}: name the output .glb, .obj, .stl, .ply, .png, .jpg, .webp, .exr, .hdr, .ktx2 or .dds",
+                output.display()
+            )
+        })?;
+    let (glb_pictures, ktx2) = picture_choices(pictures, ktx2)?;
     let start = Instant::now();
     let limits = slerp_core::scene::Limits::viewer();
     let asset = match part {
@@ -618,25 +683,23 @@ fn convert(
         None => slerp_core::load(input, &limits),
     }
     .map_err(|e| e.to_string())?;
-    let slerp_core::scene::Asset::Scene(scene) = asset else {
-        return Err(format!("{} isn't a 3D scene, so there is nothing to write as GLB", input.display()));
-    };
     let loaded = start.elapsed();
-    let options = GlbOptions {
-        placement: if centre { Placement::Centred } else { Placement::InPlace },
-        original_images: !png,
-        ..GlbOptions::default()
-    };
+    let options = ExtractOptions { format, centre, glb_pictures, ktx2, ..Default::default() };
     let start = Instant::now();
-    let glb = write_glb(&scene, &Selection::Scene, &options).map_err(|e| e.to_string())?;
-    std::fs::write(output, &glb.bytes).map_err(|e| format!("{}: {e}", output.display()))?;
-    for w in scene.info.warnings.iter().chain(&glb.warnings) {
+    let converted = slerp_core::contents::convert(&asset, format, &options)
+        .map_err(|e| format!("{} can't be saved as {}: {e}", input.display(), format.label()))?;
+    std::fs::write(output, &converted.bytes).map_err(|e| format!("{}: {e}", output.display()))?;
+    let loader_warnings = match &asset {
+        slerp_core::scene::Asset::Scene(scene) => scene.info.warnings.clone(),
+        _ => Vec::new(),
+    };
+    for w in loader_warnings.iter().chain(&converted.warnings) {
         eprintln!("warning: {w}");
     }
     println!(
         "{}: {} KB, loaded in {:.0} ms, written in {:.0} ms",
         output.display(),
-        glb.bytes.len().div_ceil(1024),
+        converted.bytes.len().div_ceil(1024),
         loaded.as_secs_f64() * 1000.0,
         start.elapsed().as_secs_f64() * 1000.0
     );

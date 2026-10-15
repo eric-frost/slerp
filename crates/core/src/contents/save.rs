@@ -2,13 +2,17 @@
 //! stored when there are any (an embedded PNG comes out unchanged), else a
 //! conversion that loses nothing: 8-bit pictures as PNG, floating-point ones
 //! as OpenEXR, scenes, nodes, meshes, materials, skeletons and clips as GLB.
-//! Also the small pictures the panel shows beside items.
+//! Asked for, pictures also become JPEG, WebP, Radiance HDR, KTX2 or DDS
+//! (`slerp_textures::encode`), and scenes, nodes and meshes OBJ, STL or PLY
+//! (`slerp_models::write`).  Also the small pictures the panel shows beside
+//! items.
 
 use super::glb::{self, GlbOptions, Selection};
 use super::pieces::Piece;
-use super::{Contents, ContentsError, ExtractOptions, Format, Item, ItemId, ItemKind, Result, Source};
+use super::{Contents, ContentsError, ExtractOptions, Format, Item, ItemId, ItemKind, Ktx2Codec, Result, Source};
+use slerp_models::write::Part;
 use slerp_scene::{Asset, Image8, Limits, Scene, Texture};
-use slerp_textures::{ColorSpace, Pixels};
+use slerp_textures::{ColorSpace, Pixels, encode};
 use std::sync::Arc;
 
 /*┌─────────────────╮
@@ -118,6 +122,7 @@ pub(super) fn export(
     options: &ExtractOptions,
 ) -> Result<(String, Vec<u8>)> {
     let name = file_name(c, item, piece, format);
+    let codec = options.ktx2;
     let unsupported = || ContentsError::Unsupported(format!("{} can't be saved as {}", item.path, format.name()));
     if format == Format::Raw {
         return original(c, piece).map(|bytes| (name, bytes)).ok_or_else(unsupported);
@@ -130,6 +135,18 @@ pub(super) fn export(
         | Piece::Material(_)
         | Piece::Skeleton(_)
         | Piece::Animation(_) => {
+            if is_model_format(format) {
+                let part = match piece {
+                    Piece::Scene => Part::Scene,
+                    Piece::Node(i) => Part::Nodes(vec![*i]),
+                    Piece::Collection(g) => {
+                        Part::Nodes(super::pieces::collection_nodes(&c.held.collections, *g, c.held.node_refs.len()))
+                    }
+                    Piece::Mesh(i) => Part::Mesh(*i),
+                    _ => return Err(unsupported()),
+                };
+                return Ok((name, model_bytes(&*c.scene()?, &part, format, options.centre)));
+            }
             if format != Format::Glb {
                 return Err(unsupported());
             }
@@ -150,43 +167,47 @@ pub(super) fn export(
                 _ => unreachable!(),
             };
             let scene = c.scene()?;
-            glb::write(&scene, &selection, GlbOptions { centre: options.centre })?
+            glb::write(&scene, &selection, glb_options(options))?
         }
         Piece::Texture(i) => {
             let t = c.held.textures.get(*i).ok_or(ContentsError::NoSuchItem)?;
-            picture_bytes(t, 0, 0, 0, format)?
+            texture_bytes(t, format, codec, c.held.texture_colour.get(*i).copied().flatten())?
         }
         Piece::MaterialPreview => {
             let t = c.held.material_preview.as_ref().ok_or(ContentsError::NoSuchItem)?;
-            picture_bytes(t, 0, 0, 0, format)?
+            texture_bytes(t, format, codec, None)?
         }
         Piece::SavedPicture => {
             let t = c.held.saved_picture.as_ref().ok_or(ContentsError::NoSuchItem)?;
-            picture_bytes(t, 0, 0, 0, format)?
+            texture_bytes(t, format, codec, None)?
         }
         Piece::Surface { level, layer, face } => {
             let t = c.held.picture.as_ref().ok_or(ContentsError::NoSuchItem)?;
-            picture_bytes(t, *level, *layer, *face, format)?
+            picture_bytes(t, *level, *layer, *face, format, codec)?
         }
         Piece::Panorama { layer } => {
             let t = c.held.picture.as_ref().ok_or(ContentsError::NoSuchItem)?;
-            picture_bytes(&super::panorama::panorama(t, *layer, super::panorama::MAX_WIDTH)?, 0, 0, 0, format)?
+            let panorama = super::panorama::panorama(t, *layer, super::panorama::MAX_WIDTH)?;
+            picture_bytes(&panorama, 0, 0, 0, format, codec)?
         }
         Piece::Picture(i) => {
             let (_, t) = c.held.gallery.get(*i).ok_or(ContentsError::NoSuchItem)?;
-            picture_bytes(t, 0, 0, 0, format)?
+            texture_bytes(t, format, codec, None)?
         }
-        Piece::Layer(i) => image_bytes(&layer_image(c, *i, 1.0)?, format)?,
-        Piece::Frame(i) => image_bytes(&frame_image(c, *i, 1.0)?, format)?,
-        Piece::Tag(i) => image_bytes(&tag_sheet(c, *i)?, format)?,
-        Piece::MaterialBall => image_bytes(&material_ball(c, 1024)?, format)?,
+        Piece::Layer(i) => image_bytes(&layer_image(c, *i, 1.0)?, format, codec)?,
+        Piece::Frame(i) => image_bytes(&frame_image(c, *i, 1.0)?, format, codec)?,
+        Piece::Tag(i) => image_bytes(&tag_sheet(c, *i)?, format, codec)?,
+        Piece::MaterialBall => image_bytes(&material_ball(c, 1024)?, format, codec)?,
         Piece::Part(name) => part_bytes(c, name, format, options)?,
         Piece::Detail(lod) => {
-            if format != Format::Glb {
+            let scene = character_at(c, *lod)?;
+            if is_model_format(format) {
+                model_bytes(&scene, &Part::Scene, format, options.centre)
+            } else if format == Format::Glb {
+                glb::write(&scene, &Selection::Scene, glb_options(options))?
+            } else {
                 return Err(unsupported());
             }
-            let scene = character_at(c, *lod)?;
-            glb::write(&scene, &Selection::Scene, GlbOptions { centre: options.centre })?
         }
         Piece::BlendShape { .. } | Piece::Expression(_) | Piece::Listed => {
             return Err(ContentsError::Unsupported(format!("{} only means something inside its file", item.path)));
@@ -217,6 +238,31 @@ impl Contents {
     }
 }
 
+/// The GLB writer's options from extraction's.
+fn glb_options(options: &ExtractOptions) -> GlbOptions {
+    GlbOptions { centre: options.centre, pictures: options.glb_pictures, ktx2: options.ktx2 }
+}
+
+/// The plain model formats, which keep the shape alone.
+fn is_model_format(format: Format) -> bool {
+    matches!(format, Format::Obj | Format::Stl | Format::Ply)
+}
+
+/// `part` of a scene at rest as an OBJ, STL or PLY file.
+fn model(scene: &Scene, part: &Part, format: Format, centre: bool) -> Converted {
+    let baked = slerp_models::write::bake(scene, part, centre);
+    let bytes = match format {
+        Format::Obj => slerp_models::write::obj(&baked),
+        Format::Stl => slerp_models::write::stl(&baked),
+        _ => slerp_models::write::ply(&baked),
+    };
+    Converted { bytes, warnings: baked.warnings }
+}
+
+fn model_bytes(scene: &Scene, part: &Part, format: Format, centre: bool) -> Vec<u8> {
+    model(scene, part, format, centre).bytes
+}
+
 /// A MetaHuman character at level of detail `lod`, read again, for saving.
 fn character_at(c: &Contents, lod: u16) -> Result<Scene> {
     let path = c.path().ok_or(ContentsError::NoSuchItem)?;
@@ -228,17 +274,35 @@ fn character_at(c: &Contents, lod: u16) -> Result<Scene> {
 fn part_bytes(c: &Contents, name: &str, format: Format, options: &ExtractOptions) -> Result<Vec<u8>> {
     let path = c.path().ok_or(ContentsError::NoSuchItem)?;
     let asset = crate::load_part(path, &Limits::viewer(), name).map_err(|e| ContentsError::Convert(e.to_string()))?;
+    convert(&asset, format, options).map(|c| c.bytes)
+}
+
+/// A file converted to another format, and what was lost on the way.
+pub struct Converted {
+    pub bytes: Vec<u8>,
+    /// Sentences for people, such as "materials aren't saved in OBJ files".
+    pub warnings: Vec<String>,
+}
+
+/// Converts a loaded file (or part) to `format`: a scene to GLB, OBJ, STL
+/// or PLY (`ExtractOptions::centre` moves it to the origin); a picture to
+/// any picture format, KTX2 and DDS with every layer and cube face; a
+/// layered picture as its layers show; a gallery's first picture.
+pub fn convert(asset: &Asset, format: Format, options: &ExtractOptions) -> Result<Converted> {
+    let plain = |bytes: Vec<u8>| Converted { bytes, warnings: Vec::new() };
     match asset {
-        Asset::Image(t) => picture_bytes(&t, 0, 0, 0, format),
-        Asset::Gallery(g) if !g.is_empty() => picture_bytes(&g[0].texture, 0, 0, 0, format),
+        Asset::Image(t) => texture_bytes(t, format, options.ktx2, None).map(plain),
+        Asset::Gallery(g) if !g.is_empty() => texture_bytes(&g[0].texture, format, options.ktx2, None).map(plain),
         Asset::Canvas(canvas) => {
             let shown: Vec<bool> = canvas.layers().iter().map(|l| l.visible).collect();
-            image_bytes(&canvas.compose(0, &shown, 1.0), format)
+            image_bytes(&canvas.compose(0, &shown, 1.0), format, options.ktx2).map(plain)
         }
         Asset::Scene(scene) if format == Format::Glb => {
-            glb::write(&scene, &Selection::Scene, GlbOptions { centre: options.centre })
+            let glb = glb::write_with_warnings(scene, &Selection::Scene, glb_options(options))?;
+            Ok(Converted { bytes: glb.bytes, warnings: glb.warnings })
         }
-        _ => Err(ContentsError::Unsupported(format!("{name} can't be saved as {}", format.name()))),
+        Asset::Scene(scene) if is_model_format(format) => Ok(model(scene, &Part::Scene, format, options.centre)),
+        _ => Err(ContentsError::Unsupported(format!("this file can't be saved as {}", format.name()))),
     }
 }
 
@@ -249,38 +313,91 @@ fn part_bytes(c: &Contents, name: &str, format: Format, options: &ExtractOptions
 └─────────────────╯*/
 //region Pictures
 
-/// One surface of a texture as a PNG or EXR file.
-pub(crate) fn picture_bytes(t: &Texture, level: u32, layer: u32, face: u32, format: Format) -> Result<Vec<u8>> {
+/// A whole texture as `format`: KTX2 and DDS keep every array layer and
+/// cube face (with mips made again from the largest level); the other
+/// formats hold one picture, the first.  `srgb` marks KTX2 and DDS data as
+/// colour or not where the file's materials say (a PNG doesn't); `None`
+/// follows the texture's colour space.
+pub(crate) fn texture_bytes(t: &Texture, format: Format, codec: Ktx2Codec, srgb: Option<bool>) -> Result<Vec<u8>> {
+    let encoded = match format {
+        Format::Ktx2 => encode::ktx2(t, &encode::Ktx2Options { codec, srgb, ..Default::default() }),
+        Format::Dds => encode::dds(t, true, srgb),
+        _ => return picture_bytes(t, 0, 0, 0, format, codec),
+    };
+    encoded.map_err(|e| ContentsError::Convert(e.to_string()))
+}
+
+/// One surface of a texture as a picture file.  8-bit formats get the
+/// plain view of floating-point values (linear light clipped to 0 to 1, in
+/// sRGB); floating-point formats get linear light, 8-bit sRGB values
+/// converted to it.
+pub(crate) fn picture_bytes(
+    t: &Texture,
+    level: u32,
+    layer: u32,
+    face: u32,
+    format: Format,
+    codec: Ktx2Codec,
+) -> Result<Vec<u8>> {
     let (w, h, pixels) = surface(t, level, layer, face)?;
-    match (format, pixels) {
-        (Format::Exr, Pixels::Rgba32F(px)) => super::exr_bytes(w, h, &px, t.has_alpha),
-        (Format::Exr, Pixels::Rgba8(px)) => {
-            // Stored values become linear light, as EXR files hold.
-            let srgb = t.color_space != ColorSpace::Linear;
-            let f: Vec<f32> = px
-                .chunks_exact(4)
-                .flat_map(|p| {
-                    let c = |v: u8| if srgb { srgb_to_linear(v as f32 / 255.0) } else { v as f32 / 255.0 };
-                    [c(p[0]), c(p[1]), c(p[2]), p[3] as f32 / 255.0]
-                })
-                .collect();
-            super::exr_bytes(w, h, &f, t.has_alpha)
+    let failed = |e: slerp_textures::TextureError| ContentsError::Convert(e.to_string());
+    match format {
+        Format::Png | Format::Jpeg | Format::Webp => {
+            let rgba = match pixels {
+                Pixels::Rgba8(px) => px,
+                Pixels::Rgba32F(px) => px
+                    .chunks_exact(4)
+                    .flat_map(|p| {
+                        let c = |v: f32| (linear_to_srgb(v.clamp(0.0, 1.0)) * 255.0 + 0.5) as u8;
+                        [c(p[0]), c(p[1]), c(p[2]), (p[3].clamp(0.0, 1.0) * 255.0 + 0.5) as u8]
+                    })
+                    .collect(),
+                Pixels::Blocks(..) => return Err(ContentsError::Convert("its blocks weren't decoded".into())),
+            };
+            match format {
+                Format::Png => image_png(&Image8 { width: w, height: h, pixels: rgba }),
+                Format::Jpeg => encode::jpeg(w, h, &rgba, LOSSY_QUALITY).map_err(failed),
+                _ => encode::webp(w, h, &rgba, false, LOSSY_QUALITY as f32).map_err(failed),
+            }
         }
-        (Format::Png, Pixels::Rgba8(px)) => image_bytes(&Image8 { width: w, height: h, pixels: px }, Format::Png),
-        (Format::Png, Pixels::Rgba32F(px)) => {
-            // Linear light, clipped, in sRGB: the plain view of the picture.
-            let rgba: Vec<u8> = px
-                .chunks_exact(4)
-                .flat_map(|p| {
-                    let c = |v: f32| (linear_to_srgb(v.clamp(0.0, 1.0)) * 255.0 + 0.5) as u8;
-                    [c(p[0]), c(p[1]), c(p[2]), (p[3].clamp(0.0, 1.0) * 255.0 + 0.5) as u8]
-                })
-                .collect();
-            image_bytes(&Image8 { width: w, height: h, pixels: rgba }, Format::Png)
+        Format::Exr | Format::Hdr => {
+            let linear = match pixels {
+                Pixels::Rgba32F(px) => px,
+                Pixels::Rgba8(px) => {
+                    // Stored values become linear light, as these files hold.
+                    let srgb = t.color_space != ColorSpace::Linear;
+                    px.chunks_exact(4)
+                        .flat_map(|p| {
+                            let c = |v: u8| if srgb { srgb_to_linear(v as f32 / 255.0) } else { v as f32 / 255.0 };
+                            [c(p[0]), c(p[1]), c(p[2]), p[3] as f32 / 255.0]
+                        })
+                        .collect()
+                }
+                Pixels::Blocks(..) => return Err(ContentsError::Convert("its blocks weren't decoded".into())),
+            };
+            if format == Format::Exr {
+                super::exr_bytes(w, h, &linear, t.has_alpha)
+            } else {
+                encode::hdr(w, h, &linear).map_err(failed)
+            }
         }
-        (f, _) => Err(ContentsError::Unsupported(format!("a picture can't be saved as {}", f.name()))),
+        Format::Ktx2 | Format::Dds => {
+            let one = Texture {
+                levels: vec![slerp_textures::Level { width: w, height: h, depth: 1, surfaces: vec![pixels] }],
+                layers: 1,
+                faces: 1,
+                kind: slerp_textures::TextureKind::D2,
+                ..t.clone_meta()
+            };
+            texture_bytes(&one, format, codec, None)
+        }
+        f => Err(ContentsError::Unsupported(format!("a picture can't be saved as {}", f.name()))),
     }
 }
+
+/// JPEG and WebP quality: high enough that the loss is hard to see, which is
+/// what saving a picture out of a file is for.
+const LOSSY_QUALITY: u8 = 90;
 
 /// The pixels of one surface, GPU blocks decoded.
 pub(crate) fn surface(t: &Texture, level: u32, layer: u32, face: u32) -> Result<(u32, u32, Pixels)> {
@@ -336,21 +453,22 @@ impl CloneMeta for Texture {
     }
 }
 
-/// An 8-bit picture as a PNG file (or EXR, for a picture asked for as one).
-fn image_bytes(img: &Image8, format: Format) -> Result<Vec<u8>> {
-    match format {
-        Format::Png => super::png_bytes(&slerp_quake::convert::Image {
-            width: img.width,
-            height: img.height,
-            rgba: img.pixels.clone(),
-            offset: None,
-        }),
-        Format::Exr => {
-            let t = Texture::from_rgba8(img.width, img.height, img.pixels.clone(), ColorSpace::Srgb);
-            picture_bytes(&t, 0, 0, 0, Format::Exr)
-        }
-        f => Err(ContentsError::Unsupported(format!("a picture can't be saved as {}", f.name()))),
+/// An 8-bit sRGB picture (a layer, a frame, a material ball) as `format`.
+fn image_bytes(img: &Image8, format: Format, codec: Ktx2Codec) -> Result<Vec<u8>> {
+    if format == Format::Png {
+        return image_png(img);
     }
+    let t = Texture::from_rgba8(img.width, img.height, img.pixels.clone(), ColorSpace::Srgb);
+    picture_bytes(&t, 0, 0, 0, format, codec)
+}
+
+fn image_png(img: &Image8) -> Result<Vec<u8>> {
+    super::png_bytes(&slerp_quake::convert::Image {
+        width: img.width,
+        height: img.height,
+        rgba: img.pixels.clone(),
+        offset: None,
+    })
 }
 
 fn srgb_to_linear(v: f32) -> f32 {

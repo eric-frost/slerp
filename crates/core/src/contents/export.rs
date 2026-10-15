@@ -62,9 +62,7 @@ pub(super) fn export_entry(
             Ok((converted_name(name, format), out))
         }
         Format::Wad => map_wad(archive, entry),
-        Format::Exr | Format::Glb => {
-            Err(ContentsError::Unsupported(format!("{name} can't be saved as {}", format.name())))
-        }
+        _ => Err(ContentsError::Unsupported(format!("{name} can't be saved as {}", format.name()))),
     }
 }
 

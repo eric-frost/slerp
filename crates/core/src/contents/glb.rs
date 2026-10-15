@@ -2,7 +2,7 @@
 //! `slerp_gltf`.  This is the one place that knows the writer's interface:
 //! the rest of `contents` says what to save as a [`Selection`].
 
-use super::{ContentsError, Result};
+use super::{ContentsError, GlbPictures, Ktx2Codec, Result};
 use slerp_gltf as writer;
 use slerp_scene::Scene;
 
@@ -31,10 +31,18 @@ pub(crate) struct GlbOptions {
     /// Move what is saved to the origin instead of keeping its place in the
     /// scene.
     pub centre: bool,
+    pub pictures: GlbPictures,
+    /// The codec of pictures saved as KTX2.
+    pub ktx2: Ktx2Codec,
 }
 
 /// The GLB file of `selection`.
 pub(crate) fn write(scene: &Scene, selection: &Selection, options: GlbOptions) -> Result<Vec<u8>> {
+    write_with_warnings(scene, selection, options).map(|glb| glb.bytes)
+}
+
+/// The GLB file of `selection`, with what couldn't be written as it was.
+pub(crate) fn write_with_warnings(scene: &Scene, selection: &Selection, options: GlbOptions) -> Result<writer::Glb> {
     let what = match selection {
         Selection::Scene => writer::Selection::Scene,
         Selection::Node(i) => writer::Selection::Node(*i),
@@ -50,12 +58,17 @@ pub(crate) fn write(scene: &Scene, selection: &Selection, options: GlbOptions) -
         }
         Selection::Material(m) => {
             let ball = material_ball(scene, *m)?;
-            return write(&ball, &Selection::Scene, options);
+            return write_with_warnings(&ball, &Selection::Scene, options);
         }
     };
     let placement = if options.centre { writer::Placement::Centred } else { writer::Placement::InPlace };
-    let opts = writer::GlbOptions { placement, ..Default::default() };
-    writer::write_glb(scene, &what, &opts).map(|glb| glb.bytes).map_err(|e| ContentsError::Convert(e.to_string()))
+    let pictures = match options.pictures {
+        GlbPictures::AsStored => writer::Pictures::AsStored,
+        GlbPictures::Png => writer::Pictures::Png,
+        GlbPictures::Ktx2 => writer::Pictures::Ktx2(options.ktx2),
+    };
+    let opts = writer::GlbOptions { placement, pictures, ..Default::default() };
+    writer::write_glb(scene, &what, &opts).map_err(|e| ContentsError::Convert(e.to_string()))
 }
 
 /// The node a skin's joint hierarchy hangs from: the skin's own skeleton

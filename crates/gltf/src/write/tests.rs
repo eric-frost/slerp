@@ -291,7 +291,7 @@ fn originals_are_embedded_unchanged() {
     assert_eq!(back.textures[0].source.name, "kept.png");
 
     // Without originals, the same picture is encoded again.
-    let options = GlbOptions { original_images: false, ..GlbOptions::default() };
+    let options = GlbOptions { pictures: Pictures::Png, ..GlbOptions::default() };
     let again = write_glb(&scene, &Selection::Scene, &options).unwrap();
     assert!(!again.bytes.windows(png.len()).any(|w| w == png.as_slice()));
     assert_eq!(reload(&again).textures[0].base().texel_count(), 2);

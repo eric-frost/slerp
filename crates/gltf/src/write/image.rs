@@ -1,7 +1,9 @@
 //! Pictures for the file: the original encoded bytes when the loader kept
-//! them and glTF can hold them, else an 8-bit PNG of the decoded pixels.
+//! them and glTF can hold them, else an 8-bit PNG of the decoded pixels, or
+//! Basis Universal KTX2 of them when asked for.
 
-use slerp_scene::textures::{self, ColorSpace, Format, Level, Pixels, SourceInfo, Texture, TextureKind};
+use super::Pictures;
+use slerp_scene::textures::{self, ColorSpace, Format, Level, Pixels, SourceInfo, Texture, TextureKind, encode};
 use std::borrow::Cow;
 
 /// An image ready for the file.
@@ -16,9 +18,14 @@ pub struct Encoded {
 
 /// Encodes texture `tex`, used in a colour slot (base colour, emissive)
 /// when `colour`, whose pictures glTF reads as sRGB.
-pub fn encode(tex: &Texture, colour: bool, originals: bool) -> Result<Encoded, String> {
+pub fn encode(tex: &Texture, colour: bool, pictures: Pictures) -> Result<Encoded, String> {
+    if let Pictures::Ktx2(codec) = pictures {
+        return ktx2(tex, colour, codec);
+    }
     let mut warning = None;
-    if originals && let Some(original) = &tex.source.original {
+    if pictures == Pictures::AsStored
+        && let Some(original) = &tex.source.original
+    {
         match original.read() {
             Ok(bytes) => {
                 if let Some((mime, extension)) = embeddable(&bytes) {
@@ -63,6 +70,38 @@ fn is_basis_2d(b: &[u8]) -> bool {
 }
 
 /*┌─────────────────╮
+| KTX2            |
+└─────────────────╯*/
+//region KTX2
+
+/// The picture as Basis Universal KTX2 for `KHR_texture_basisu`, with mips:
+/// sRGB in colour slots, linear elsewhere.  The extension holds 8-bit
+/// pictures whose sides are multiples of 4, so others stay PNG, with a
+/// warning.
+fn ktx2(tex: &Texture, colour: bool, codec: encode::Ktx2Codec) -> Result<Encoded, String> {
+    let fallback = |why: &str| {
+        let mut png = png(tex, colour)?;
+        png.warning = Some(png.warning.map_or_else(|| why.to_string(), |w| format!("{why}; {w}")));
+        Ok(png)
+    };
+    let level = tex.levels.first().ok_or("it has no pixels")?;
+    if level.width % 4 != 0 || level.height % 4 != 0 {
+        return fallback("pictures whose sides aren't multiples of 4 were saved as PNG, which KTX2 in glTF can't hold");
+    }
+    if level.surfaces.first().is_some_and(Pixels::is_hdr) {
+        return fallback("floating-point pictures were saved as PNG, since KTX2 in glTF holds 8-bit pictures");
+    }
+    let (width, height, rgba, warning) = rgba8(tex, colour)?;
+    let space = if colour { ColorSpace::Srgb } else { ColorSpace::Linear };
+    let one = Texture::from_rgba8(width, height, rgba.into_owned(), space);
+    let options = encode::Ktx2Options { codec, mips: true, srgb: Some(colour) };
+    let bytes = encode::ktx2(&one, &options).map_err(|e| e.to_string())?;
+    Ok(Encoded { bytes, mime: "image/ktx2", extension: Some("KHR_texture_basisu"), warning })
+}
+
+//endregion
+
+/*┌─────────────────╮
 | PNG             |
 └─────────────────╯*/
 //region PNG
@@ -70,6 +109,33 @@ fn is_basis_2d(b: &[u8]) -> bool {
 /// The first surface of the largest level as an 8-bit PNG, without alpha
 /// when every texel is opaque.
 fn png(tex: &Texture, colour: bool) -> Result<Encoded, String> {
+    let (width, height, rgba, warning) = rgba8(tex, colour)?;
+    let opaque = rgba.chunks_exact(4).all(|p| p[3] == 255);
+    let (data, color): (Cow<[u8]>, png::ColorType) = if opaque {
+        (Cow::Owned(rgba.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect()), png::ColorType::Rgb)
+    } else {
+        (rgba, png::ColorType::Rgba)
+    };
+    let mut bytes = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut bytes, width, height);
+        encoder.set_color(color);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_compression(png::Compression::Fast);
+        let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+        writer.write_image_data(&data).map_err(|e| e.to_string())?;
+        writer.finish().map_err(|e| e.to_string())?;
+    }
+    Ok(Encoded { bytes, mime: "image/png", extension: None, warning })
+}
+
+/// Width, height, RGBA bytes, and a warning when making them lost
+/// something.
+type Rgba8<'a> = (u32, u32, Cow<'a, [u8]>, Option<String>);
+
+/// The first surface of the largest level as 8-bit RGBA, in sRGB for a
+/// colour slot.
+fn rgba8(tex: &Texture, colour: bool) -> Result<Rgba8<'_>, String> {
     let level = tex.levels.first().ok_or("it has no pixels")?;
     let (width, height) = (level.width, level.height);
     let texels = width as usize * height as usize;
@@ -130,23 +196,7 @@ fn png(tex: &Texture, colour: bool) -> Result<Encoded, String> {
             }
         }
     };
-    let opaque = rgba.chunks_exact(4).all(|p| p[3] == 255);
-    let (data, color): (Cow<[u8]>, png::ColorType) = if opaque {
-        (Cow::Owned(rgba.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect()), png::ColorType::Rgb)
-    } else {
-        (rgba, png::ColorType::Rgba)
-    };
-    let mut bytes = Vec::new();
-    {
-        let mut encoder = png::Encoder::new(&mut bytes, width, height);
-        encoder.set_color(color);
-        encoder.set_depth(png::BitDepth::Eight);
-        encoder.set_compression(png::Compression::Fast);
-        let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
-        writer.write_image_data(&data).map_err(|e| e.to_string())?;
-        writer.finish().map_err(|e| e.to_string())?;
-    }
-    Ok(Encoded { bytes, mime: "image/png", extension: None, warning })
+    Ok((width, height, rgba, warning))
 }
 
 /// A linear value from 0 to 1 in sRGB's encoding, as a byte.

@@ -32,7 +32,8 @@ use super::{Action, Document, Purpose, Viewer, card, heading2, loader, short_nam
 mod thumbs;
 use egui::Ui;
 use slerp_core::contents::{
-    Contents, ExtractOptions, Format, ItemId, ItemKey, ItemKind, PreviewKind, Selected, Show, TempFolder,
+    Contents, ExtractOptions, Format, GlbPictures, ItemId, ItemKey, ItemKind, Ktx2Codec, PreviewKind, Selected, Show,
+    TempFolder,
 };
 use slerp_theme::widgets::{self, TreeEvent, TreeRow};
 use std::collections::{HashMap, HashSet};
@@ -336,6 +337,9 @@ pub struct State {
     pub centre: bool,
     /// GLB files of clips hold the skeleton alone.
     pub skeleton_only: bool,
+    /// The codec of KTX2 files and of GLB pictures saved as KTX2.
+    pub ktx2: Ktx2Codec,
+    pub glb_pictures: GlbPictures,
     /// A new row to scroll into view.
     scroll_to: Option<usize>,
     /// The entry being shown, and the request that is preparing it.
@@ -405,6 +409,8 @@ impl State {
             format: Format::Auto,
             centre: false,
             skeleton_only: false,
+            ktx2: Ktx2Codec::default(),
+            glb_pictures: GlbPictures::default(),
             scroll_to: None,
             shown: None,
             request: 0,
@@ -623,6 +629,8 @@ impl State {
             format: self.format,
             centre: self.centre,
             skeleton_only: self.skeleton_only,
+            ktx2: self.ktx2,
+            glb_pictures: self.glb_pictures,
             ..Default::default()
         }
     }
@@ -1907,6 +1915,30 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
             }
         });
     }
+    // How GLB files hold their pictures, and KTX2's codec wherever KTX2
+    // is written: KTX2 files, or a GLB's pictures.
+    let glb_written = glb && matches!(state.format, Format::Auto | Format::Glb);
+    if glb_written {
+        ui.horizontal(|ui| {
+            ui.label("GLB pictures:");
+            let items =
+                [GlbPictures::AsStored, GlbPictures::Png, GlbPictures::Ktx2].map(|p| (p, p.label().to_string()));
+            widgets::Choice::new("contents-glb-pictures", &mut state.glb_pictures, items)
+                .width(120.0)
+                .show(ui)
+                .on_hover_text("KTX2 pictures load on the GPU without being decompressed; PNG opens everywhere");
+        });
+    }
+    if state.format == Format::Ktx2 || (glb_written && state.glb_pictures == GlbPictures::Ktx2) {
+        ui.horizontal(|ui| {
+            ui.label("KTX2:");
+            let items = [
+                (Ktx2Codec::Uastc, "UASTC, better quality".to_string()),
+                (Ktx2Codec::Etc1s, "ETC1S, smaller".to_string()),
+            ];
+            widgets::Choice::new("contents-ktx2", &mut state.ktx2, items).width(170.0).show(ui);
+        });
+    }
     ui.horizontal_wrapped(|ui| {
         let busy = state.working.is_some();
         let label = if state.selection.set.is_empty() { "Extract All…" } else { "Extract…" };
@@ -2361,7 +2393,7 @@ mod tests {
         let id = state.tree.nodes[body].item.unwrap();
         assert_eq!(state.contents.show(id), Show::Nodes { nodes: vec![1], subtree: true });
         let facts = piece_facts(&state.contents, id);
-        assert!(facts.iter().any(|(k, v)| k == "Saves as" && v == "GLB model"), "{facts:?}");
+        assert!(facts.iter().any(|(k, v)| k == "Saves as" && v.starts_with("GLB model, OBJ model")), "{facts:?}");
         // The rows give a mesh's size as its detail, not a byte count.
         let r = row_of(&state, node(&state, "Meshes/lamp"), false);
         assert_eq!((r.kind.as_str(), r.detail.as_str()), ("mesh", "1 triangle"));

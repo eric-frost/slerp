@@ -145,12 +145,15 @@ fn a_scene_lists_its_pieces() {
         ]
     );
     let formats = |p: &str| item(&c, p).formats.clone();
-    assert_eq!(formats("Whole scene"), [Format::Glb]);
-    assert_eq!(formats("Nodes/Body/Hat_Cap"), [Format::Glb]);
-    assert_eq!(formats("Meshes/Body"), [Format::Glb]);
-    // The original PNG first, then a conversion; a made texture converts.
-    assert_eq!(formats("Textures/Skin Colour"), [Format::Raw, Format::Png]);
-    assert_eq!(formats("Textures/Skin normal"), [Format::Png]);
+    assert_eq!(formats("Whole scene"), [Format::Glb, Format::Obj, Format::Stl, Format::Ply]);
+    assert_eq!(formats("Nodes/Body/Hat_Cap"), [Format::Glb, Format::Obj, Format::Stl, Format::Ply]);
+    assert_eq!(formats("Meshes/Body"), [Format::Glb, Format::Obj, Format::Stl, Format::Ply]);
+    assert_eq!(formats("Materials/Skin"), [Format::Glb]);
+    // The original PNG first, then the conversions; a made texture converts.
+    let pictures = [Format::Png, Format::Jpeg, Format::Webp, Format::Ktx2, Format::Dds];
+    assert_eq!(formats("Textures/Skin Colour")[0], Format::Raw);
+    assert_eq!(formats("Textures/Skin Colour")[1..], pictures);
+    assert_eq!(formats("Textures/Skin normal"), pictures);
     // Blend shapes and expressions can't stand alone.
     assert!(formats("Meshes/Body/smile").is_empty() && !item(&c, "Meshes/Body/smile").can_save());
     assert!(formats("Expressions/happy").is_empty());
@@ -289,7 +292,7 @@ fn collections_list_as_folders_and_save_their_nodes() {
     );
     let characters = item(&c, "Collections/Characters");
     assert_eq!((characters.kind, characters.detail.as_str()), (ItemKind::Collection, "3 nodes"));
-    assert_eq!(characters.formats, [Format::Glb]);
+    assert_eq!(characters.formats, [Format::Glb, Format::Obj, Format::Stl, Format::Ply]);
     assert_eq!(c.show(characters.id), Show::Nodes { nodes: vec![0, 1, 2], subtree: true });
     assert_eq!(c.nodes(item(&c, "Collections/Characters/Props/Rigs").id), [2]);
     assert_eq!(c.show(item(&c, "Collections/Characters/Body").id), Show::Nodes { nodes: vec![0], subtree: true });
@@ -469,7 +472,7 @@ fn floating_point_pictures_save_as_exr() {
     let c = pieces::of_loaded(kind, Path::new("/nonexistent/sky.dds"), &Asset::Image(Arc::new(cube(true))), &[], None)
         .unwrap();
     let id = item(&c, "-Y").id;
-    assert_eq!(c.item(id).unwrap().formats, [Format::Exr, Format::Png]);
+    assert_eq!(c.item(id).unwrap().formats, [Format::Exr, Format::Hdr, Format::Ktx2, Format::Dds, Format::Png]);
     let (name, exr) = c.export(id, Format::Auto).unwrap();
     assert_eq!(name, "-Y.exr");
     let dir = temp("exr");
@@ -634,7 +637,7 @@ fn a_cube_maps_panorama_saves_and_previews() {
     let c = pieces::of_loaded(kind, Path::new("/nonexistent/sky.dds"), &Asset::Image(Arc::new(cube(true))), &[], None)
         .unwrap();
     let id = item(&c, "Panorama").id;
-    assert_eq!(c.item(id).unwrap().formats, [Format::Exr, Format::Png]);
+    assert_eq!(c.item(id).unwrap().formats, [Format::Exr, Format::Hdr, Format::Ktx2, Format::Dds, Format::Png]);
     assert_eq!(c.show(id), Show::Preview);
     let (name, exr) = c.export(id, Format::Auto).unwrap();
     assert_eq!(name, "sky panorama.exr");
@@ -965,3 +968,116 @@ fn damaged_files_never_panic() {
 }
 
 //endregion
+
+/*┌─────────────────╮
+| Conversions     |
+└─────────────────╯*/
+//region Conversions
+
+#[test]
+fn format_words_and_extensions_read_back() {
+    for f in Format::CHOICES {
+        assert_eq!(Format::parse(f.name()), Some(f), "{f:?}");
+        if !f.extension().is_empty() {
+            assert_eq!(Format::parse(f.extension()), Some(f), "{f:?}");
+        }
+    }
+}
+
+#[test]
+fn scene_pieces_save_as_plain_models() {
+    let c = scene_contents();
+    let dir = temp("plain-models");
+    for (path, triangles) in [("Whole scene", 2), ("Meshes/Hat", 1)] {
+        let id = item(&c, path).id;
+        for format in [Format::Obj, Format::Stl, Format::Ply] {
+            let (name, bytes) = c.export(id, format).unwrap();
+            assert!(name.ends_with(format.extension()), "{name}");
+            let file = dir.join(&name);
+            std::fs::write(&file, &bytes).unwrap();
+            let Ok(Asset::Scene(back)) = crate::load(&file, &slerp_scene::Limits::viewer()) else {
+                panic!("{name} didn't read back as a scene")
+            };
+            assert_eq!(back.triangle_count(), triangles, "{path} as {name}");
+        }
+    }
+    // Clips and skeletons are GLB only.
+    assert!(c.export(item(&c, "Animations/Walk").id, Format::Obj).is_ok_and(|(n, _)| n.ends_with(".glb")));
+}
+
+#[test]
+fn pictures_save_in_every_picture_format() {
+    let c = scene_contents();
+    let id = c.items().iter().find(|i| i.kind == ItemKind::Texture && i.size > 0).unwrap().id;
+    for format in [Format::Png, Format::Jpeg, Format::Webp, Format::Ktx2, Format::Dds] {
+        let (name, bytes) = c.export(id, format).unwrap();
+        assert!(name.ends_with(format.extension()), "{name}");
+        let back = slerp_textures::decode(&bytes, &slerp_textures::DecodeOptions::full())
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!((back.width(), back.height()), (2, 2), "{name}");
+    }
+}
+
+#[test]
+fn whole_textures_keep_their_faces_as_ktx2_and_dds() {
+    for float in [false, true] {
+        for format in [Format::Ktx2, Format::Dds] {
+            let converted = convert(&Asset::Image(Arc::new(cube(float))), format, &ExtractOptions::default()).unwrap();
+            let back = slerp_textures::decode(&converted.bytes, &slerp_textures::DecodeOptions::full()).unwrap();
+            assert_eq!(back.faces, 6, "{format:?}, float {float}");
+            assert_eq!(back.levels.first().and_then(|l| l.surfaces.first()).is_some_and(Pixels::is_hdr), float);
+        }
+    }
+}
+
+#[test]
+fn glb_pictures_can_be_ktx2() {
+    let mut scene = sample_scene();
+    // A 4x4 picture KTX2 in glTF can hold, beside the 1x1 one it can't.
+    let checker: Vec<u8> = (0..16).flat_map(|i| if i % 2 == 0 { [255, 0, 0, 255] } else { [0, 0, 255, 255] }).collect();
+    scene.textures[0] = Arc::new(Texture::from_rgba8(4, 4, checker, ColorSpace::Srgb));
+    let options = ExtractOptions { glb_pictures: GlbPictures::Ktx2, ..Default::default() };
+    let converted = convert(&Asset::Scene(scene), Format::Glb, &options).unwrap();
+    assert!(converted.warnings.iter().any(|w| w.contains("multiples of 4")), "{:?}", converted.warnings);
+    let images = glb_images(&converted.bytes);
+    let kinds: Vec<Option<slerp_textures::Format>> = images.iter().map(|i| slerp_textures::sniff(i)).collect();
+    assert!(kinds.contains(&Some(slerp_textures::Format::Ktx2)) && kinds.contains(&Some(slerp_textures::Format::Png)));
+    let len = u32::from_le_bytes(converted.bytes[12..16].try_into().unwrap()) as usize;
+    let json = std::str::from_utf8(&converted.bytes[20..20 + len]).unwrap();
+    assert!(json.contains("KHR_texture_basisu"), "{json}");
+    // Slerp reads it back with both pictures.
+    let file = temp("glb-ktx2").join("ktx2.glb");
+    std::fs::write(&file, &converted.bytes).unwrap();
+    let Ok(Asset::Scene(back)) = crate::load(&file, &slerp_scene::Limits::viewer()) else {
+        panic!("the GLB didn't read back")
+    };
+    assert_eq!(back.textures.len(), 2);
+    assert_eq!(back.textures.iter().map(|t| t.width()).max(), Some(4));
+}
+
+//endregion
+
+#[test]
+fn data_textures_save_as_linear_ktx2_and_dds() {
+    // A normal map whose PNG didn't say it holds data rather than colour:
+    // the material slot it fills says so.
+    let mut scene = sample_scene();
+    scene.textures[1] = Arc::new(Texture::from_rgba8(4, 4, vec![128; 64], ColorSpace::Srgb));
+    let c = pieces::of_loaded(
+        crate::Kind::Model(slerp_models::ModelFormat::Obj),
+        Path::new("/nonexistent/sample.obj"),
+        &Asset::Scene(scene),
+        &[],
+        None,
+    )
+    .unwrap();
+    let srgb = |path: &str, format: Format| {
+        let (_, bytes) = c.export(item(&c, path).id, format).unwrap();
+        slerp_textures::decode(&bytes, &slerp_textures::DecodeOptions::full()).unwrap().color_space
+            != ColorSpace::Linear
+    };
+    for format in [Format::Ktx2, Format::Dds] {
+        assert!(!srgb("Textures/Skin normal", format), "{format:?}");
+        assert!(srgb("Textures/Skin Colour", format), "{format:?}");
+    }
+}

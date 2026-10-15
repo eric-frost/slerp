@@ -17,7 +17,7 @@ fn main() {
         let number = |a: &str| a.split_once('=').and_then(|(_, n)| n.parse().ok()).unwrap_or(0);
         match arg.as_str() {
             "--centre" => options.placement = Placement::Centred,
-            "--png" => options.original_images = false,
+            "--png" => options.pictures = slerp_gltf::Pictures::Png,
             "--skeleton" => skeleton = true,
             a if a.starts_with("--node=") => what = Selection::Node(number(a)),
             a if a.starts_with("--mesh=") => what = Selection::Mesh(number(a)),

@@ -86,11 +86,11 @@ pub fn write(w: &mut Writer, keys: &[MaterialKey]) -> Result<Vec<usize>, WriteEr
     let mut pictures: Vec<(usize, bool)> = colour.into_iter().collect();
     pictures.sort_unstable();
 
-    // 2. Encoded in parallel: PNG compression is the slowest step of a
-    //    conversion.
-    let originals = w.options.original_images;
+    // 2. Encoded in parallel: PNG compression (or KTX2's) is the slowest
+    //    step of a conversion.
+    let how = w.options.pictures;
     let encoded: Vec<(usize, Result<Encoded, String>)> =
-        pictures.par_iter().map(|&(t, colour)| (t, image::encode(&scene.textures[t], colour, originals))).collect();
+        pictures.par_iter().map(|&(t, colour)| (t, image::encode(&scene.textures[t], colour, how))).collect();
     let mut images: HashMap<usize, (usize, Option<&'static str>)> = HashMap::new();
     for (t, result) in encoded {
         match result {

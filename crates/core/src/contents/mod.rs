@@ -62,12 +62,15 @@ mod thumbs;
 
 pub use export::{convert_options, export, png_bytes, png_offsets};
 pub use exr::exr_bytes;
-pub use extract::{ExtractOptions, ExtractReport, Selected, extract, extract_file, list_file, list_text, select};
+pub use extract::{
+    ExtractOptions, ExtractReport, GlbPictures, Selected, extract, extract_file, list_file, list_text, select,
+};
 pub use names::{glob_match, safe_component, safe_relative_path};
 pub use pieces::{Piece, Show, clone_scene};
 pub use preview::{Preview, PreviewKind};
-pub use save::layer_alone;
+pub use save::{Converted, convert, layer_alone};
 pub use sheet::gallery;
+pub use slerp_textures::encode::Ktx2Codec;
 pub use temp::{TempFolder, clean_stale};
 pub use thumbs::MAX_PIECE_SIZE;
 
@@ -226,9 +229,22 @@ pub enum Format {
     /// The item's bytes as stored.
     Raw,
     Png,
+    /// JPEG at quality 90, without alpha.
+    Jpeg,
+    /// Lossy WebP at quality 90.
+    Webp,
     /// OpenEXR, for pictures whose values go beyond 0 to 1 (HDR skies,
     /// floating-point textures and EXR layers).
     Exr,
+    /// Radiance RGBE, the other common file for HDR skies.
+    Hdr,
+    /// KTX2 in Basis Universal (`ExtractOptions::ktx2` picks UASTC or
+    /// ETC1S; floating point is UASTC HDR), with every layer and cube face
+    /// of a texture and mips made again.
+    Ktx2,
+    /// DDS in BC7 (BC6H for floating point), with every layer and cube face
+    /// and mips made again.
+    Dds,
     Wav,
     /// Standard MIDI.
     Mid,
@@ -237,6 +253,13 @@ pub enum Format {
     /// Binary glTF: a scene, node, collection, mesh, material, skeleton or
     /// animation.
     Glb,
+    /// Wavefront OBJ: a scene, node, collection or mesh at rest, without
+    /// materials or animation.
+    Obj,
+    /// Binary STL: the triangles alone.
+    Stl,
+    /// Binary PLY: triangles with normals, UVs and vertex colours.
+    Ply,
 }
 
 impl Format {
@@ -244,11 +267,19 @@ impl Format {
         match self {
             Format::Auto | Format::Raw => "",
             Format::Png => "png",
+            Format::Jpeg => "jpg",
+            Format::Webp => "webp",
             Format::Exr => "exr",
+            Format::Hdr => "hdr",
+            Format::Ktx2 => "ktx2",
+            Format::Dds => "dds",
             Format::Wav => "wav",
             Format::Mid => "mid",
             Format::Wad => "wad",
             Format::Glb => "glb",
+            Format::Obj => "obj",
+            Format::Stl => "stl",
+            Format::Ply => "ply",
         }
     }
 
@@ -258,11 +289,19 @@ impl Format {
             Format::Auto => "auto",
             Format::Raw => "raw",
             Format::Png => "png",
+            Format::Jpeg => "jpeg",
+            Format::Webp => "webp",
             Format::Exr => "exr",
+            Format::Hdr => "hdr",
+            Format::Ktx2 => "ktx2",
+            Format::Dds => "dds",
             Format::Wav => "wav",
             Format::Mid => "mid",
             Format::Wad => "wad",
             Format::Glb => "glb",
+            Format::Obj => "obj",
+            Format::Stl => "stl",
+            Format::Ply => "ply",
         }
     }
 
@@ -272,11 +311,19 @@ impl Format {
             Format::Auto => "Converted (automatic)",
             Format::Raw => "As stored",
             Format::Png => "PNG picture",
+            Format::Jpeg => "JPEG picture",
+            Format::Webp => "WebP picture",
             Format::Exr => "OpenEXR picture",
+            Format::Hdr => "Radiance HDR picture",
+            Format::Ktx2 => "KTX2 texture",
+            Format::Dds => "DDS texture",
             Format::Wav => "WAV sound",
             Format::Mid => "MIDI music",
             Format::Wad => "WAD of the map",
             Format::Glb => "GLB model",
+            Format::Obj => "OBJ model",
+            Format::Stl => "STL model",
+            Format::Ply => "PLY model",
         }
     }
 
@@ -285,18 +332,42 @@ impl Format {
             "auto" => Format::Auto,
             "raw" => Format::Raw,
             "png" => Format::Png,
+            "jpeg" | "jpg" => Format::Jpeg,
+            "webp" => Format::Webp,
             "exr" => Format::Exr,
+            "hdr" => Format::Hdr,
+            "ktx2" => Format::Ktx2,
+            "dds" => Format::Dds,
             "wav" => Format::Wav,
             "mid" | "midi" => Format::Mid,
             "wad" => Format::Wad,
             "glb" => Format::Glb,
+            "obj" => Format::Obj,
+            "stl" => Format::Stl,
+            "ply" => Format::Ply,
             _ => return None,
         })
     }
 
     /// The formats a choice offers, in the order a menu lists them.
-    pub const CHOICES: [Format; 8] =
-        [Format::Auto, Format::Raw, Format::Png, Format::Exr, Format::Wav, Format::Mid, Format::Wad, Format::Glb];
+    pub const CHOICES: [Format; 16] = [
+        Format::Auto,
+        Format::Raw,
+        Format::Png,
+        Format::Jpeg,
+        Format::Webp,
+        Format::Exr,
+        Format::Hdr,
+        Format::Ktx2,
+        Format::Dds,
+        Format::Wav,
+        Format::Mid,
+        Format::Wad,
+        Format::Glb,
+        Format::Obj,
+        Format::Stl,
+        Format::Ply,
+    ];
 }
 
 /// Where an item's bytes come from.

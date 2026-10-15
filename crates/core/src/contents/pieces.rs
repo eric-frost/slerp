@@ -149,6 +149,10 @@ pub enum Show {
 pub(crate) struct Held {
     /// The scene's textures, or a material file's.
     pub textures: Vec<Arc<Texture>>,
+    /// Whether each texture holds colour (a base colour or emissive map:
+    /// `Some(true)`) or data (normals, roughness: `Some(false)`), from the
+    /// materials using it; `None` when none does or it isn't known.
+    pub texture_colour: Vec<Option<bool>>,
     /// The file's picture, for its mip levels, layers and faces.
     pub picture: Option<Arc<Texture>>,
     pub canvas: Option<Arc<dyn Canvas>>,
@@ -304,6 +308,7 @@ fn of_scene_only(kind: crate::Kind, path: &Path, scene: &Scene) -> Contents {
     let mut c = empty(kind, path, &info_label(&scene.info, kind, path));
     add_scene(&mut c, scene);
     c.held.textures = scene.textures.clone();
+    c.held.texture_colour = texture_colour(&scene.materials, scene.textures.len());
     hold_shape(&mut c.held, scene);
     if kind == crate::Kind::Gltf {
         add_gltf_extras(&mut c, path);
@@ -410,9 +415,27 @@ fn is_float(t: &Texture) -> bool {
     t.levels.first().and_then(|l| l.surfaces.first()).is_some_and(Pixels::is_hdr)
 }
 
-/// The formats a decoded picture saves as when it has no file of its own.
+/// The formats a decoded picture saves as when it has no file of its own,
+/// the one that loses nothing first.
 fn picture_formats(t: &Texture) -> Vec<Format> {
-    if is_float(t) { vec![Format::Exr, Format::Png] } else { vec![Format::Png] }
+    if is_float(t) { hdr_formats() } else { ldr_formats() }
+}
+
+/// What an 8-bit picture saves as.
+fn ldr_formats() -> Vec<Format> {
+    vec![Format::Png, Format::Jpeg, Format::Webp, Format::Ktx2, Format::Dds]
+}
+
+/// What a floating-point picture saves as: the formats that keep its
+/// values first, then the 8-bit ones that clip them.
+fn hdr_formats() -> Vec<Format> {
+    vec![Format::Exr, Format::Hdr, Format::Ktx2, Format::Dds, Format::Png]
+}
+
+/// What a scene, node, collection or mesh saves as: GLB with everything,
+/// then the plain model formats that keep only the shape.
+fn model_formats() -> Vec<Format> {
+    vec![Format::Glb, Format::Obj, Format::Stl, Format::Ply]
 }
 
 //endregion
@@ -428,7 +451,7 @@ fn add_scene(c: &mut Contents, scene: &Scene) {
     // 1. The whole scene.
     let triangles = scene.triangle_count();
     let whole = count(triangles, "triangle", "triangles");
-    push(c, "Whole scene".into(), ItemKind::Scene, whole, glb(), Piece::Scene);
+    push(c, "Whole scene".into(), ItemKind::Scene, whole, model_formats(), Piece::Scene);
 
     // 2. The nodes, as their hierarchy, parents first.
     let mut stack: Vec<(usize, String)> = scene.roots.iter().rev().map(|&r| (r, "Nodes".to_string())).collect();
@@ -454,7 +477,7 @@ fn add_scene(c: &mut Contents, scene: &Scene) {
         if !node.visible {
             detail.push("hidden".into());
         }
-        push(c, path.clone(), ItemKind::Node, detail.join(", "), glb(), Piece::Node(i));
+        push(c, path.clone(), ItemKind::Node, detail.join(", "), model_formats(), Piece::Node(i));
         for &child in node.children.iter().rev() {
             stack.push((child, path.clone()));
         }
@@ -484,7 +507,7 @@ fn add_scene(c: &mut Contents, scene: &Scene) {
         if targets > 0 {
             detail += &format!(", {}", count(targets, "blend shape", "blend shapes"));
         }
-        let id = push(c, path.clone(), ItemKind::Mesh, detail, glb(), Piece::Mesh(i));
+        let id = push(c, path.clone(), ItemKind::Mesh, detail, model_formats(), Piece::Mesh(i));
         set_size(c, id, scene.info.mesh_bytes.get(i).copied().unwrap_or(0));
         for t in 0..targets.min(MAX_PER_KIND) {
             let target_name = mesh.target_names.get(t).map(String::as_str).unwrap_or("");
@@ -595,7 +618,7 @@ fn add_collections(c: &mut Contents, scene: &Scene, unique: &mut Unique) {
                 let name = unique.name(&folder, part_name(&all[g].name, || format!("collection {g}")));
                 let path = format!("{folder}/{name}");
                 let nodes = collection_nodes(all, g, scene.nodes.len());
-                let formats = if nodes.is_empty() { Vec::new() } else { vec![Format::Glb] };
+                let formats = if nodes.is_empty() { Vec::new() } else { model_formats() };
                 let detail = count(nodes.len(), "node", "nodes");
                 push(c, path.clone(), ItemKind::Collection, detail, formats, Piece::Collection(g));
                 listed += 1;
@@ -616,7 +639,7 @@ fn add_collections(c: &mut Contents, scene: &Scene, unique: &mut Unique) {
                     let node = &scene.nodes[n];
                     let name = unique.name(&path, part_name(&node.name, || format!("node {n}")));
                     let detail = if node.visible { String::new() } else { "hidden".into() };
-                    push(c, format!("{path}/{name}"), ItemKind::Node, detail, vec![Format::Glb], Piece::Node(n));
+                    push(c, format!("{path}/{name}"), ItemKind::Node, detail, model_formats(), Piece::Node(n));
                 }
             }
         }
@@ -642,6 +665,22 @@ pub(crate) fn collection_nodes(all: &[slerp_scene::Collection], g: usize, node_c
 }
 
 /// The texture slots a material fills, by name, with the texture of each.
+/// Whether each of `count` textures holds colour or data, from the slots
+/// `materials` put it in; a texture in both kinds of slot counts as
+/// colour, since a wrong sRGB flag shows most in colour.
+fn texture_colour(materials: &[slerp_scene::Material], count: usize) -> Vec<Option<bool>> {
+    let mut out = vec![None; count];
+    for m in materials {
+        for (slot, t) in material_slots(m) {
+            if let Some(o) = out.get_mut(t) {
+                let colour = matches!(slot, "base colour" | "emissive");
+                *o = Some(o.unwrap_or(false) || colour);
+            }
+        }
+    }
+    out
+}
+
 pub(crate) fn material_slots(m: &slerp_scene::Material) -> Vec<(&'static str, usize)> {
     let slots = [
         ("base colour", m.base_color_texture),
@@ -833,7 +872,6 @@ fn add_surfaces(c: &mut Contents, t: &Texture) {
 /// A layered or animated picture's layers (groups as folders), frames and
 /// tags, each where there is more than one.
 fn add_canvas(c: &mut Contents, canvas: &dyn Canvas) {
-    let png = || vec![Format::Png];
     let layers = canvas.layers();
     if layers.len() > 1 {
         let mut unique = Unique::new();
@@ -850,7 +888,7 @@ fn add_canvas(c: &mut Contents, canvas: &dyn Canvas) {
             if !l.visible {
                 detail = if detail.is_empty() { "hidden".into() } else { format!("{detail}, hidden") };
             }
-            push(c, path.clone(), ItemKind::Layer, detail, png(), Piece::Layer(i));
+            push(c, path.clone(), ItemKind::Layer, detail, ldr_formats(), Piece::Layer(i));
             if l.group {
                 groups.push((l.depth, path));
             }
@@ -859,14 +897,14 @@ fn add_canvas(c: &mut Contents, canvas: &dyn Canvas) {
     let frames = canvas.frames();
     if frames.len() > 1 {
         for (i, d) in frames.iter().enumerate().take(MAX_PER_KIND) {
-            push(c, format!("Frames/Frame {}", i + 1), ItemKind::Frame, seconds(*d), png(), Piece::Frame(i));
+            push(c, format!("Frames/Frame {}", i + 1), ItemKind::Frame, seconds(*d), ldr_formats(), Piece::Frame(i));
         }
     }
     let mut unique = Unique::new();
     for (i, clip) in canvas.clips().iter().enumerate().take(MAX_PER_KIND) {
         let name = unique.name("Tags", part_name(&clip.name, || format!("tag {i}")));
         let detail = format!("frames {} to {}", clip.from + 1, clip.to + 1);
-        push(c, format!("Tags/{name}"), ItemKind::Tag, detail, png(), Piece::Tag(i));
+        push(c, format!("Tags/{name}"), ItemKind::Tag, detail, ldr_formats(), Piece::Tag(i));
     }
 }
 
@@ -911,18 +949,12 @@ fn add_material_file(c: &mut Contents, m: &MaterialAsset) {
         set_size(c, id, stored_size(t));
     }
     c.held.textures = m.textures.clone();
+    c.held.texture_colour = texture_colour(std::slice::from_ref(&m.material), m.textures.len());
     if let Some(p) = &m.preview {
         push(c, "Preview".into(), ItemKind::Picture, texture_detail(p), texture_formats(p), Piece::MaterialPreview);
         c.held.material_preview = Some(p.clone());
     }
-    push(
-        c,
-        "Material ball".into(),
-        ItemKind::Picture,
-        "drawn on the GPU".into(),
-        vec![Format::Png],
-        Piece::MaterialBall,
-    );
+    push(c, "Material ball".into(), ItemKind::Picture, "drawn on the GPU".into(), ldr_formats(), Piece::MaterialBall);
     c.held.material = Some((m.name.clone(), m.material.clone()));
 }
 
@@ -952,9 +984,9 @@ fn parts_folder(kind: crate::Kind) -> &'static str {
 fn part_formats(kind: crate::Kind) -> Vec<Format> {
     use crate::Kind as K;
     match kind {
-        K::Image(slerp_images::ImageFormat::Exr) | K::Texture(_) => vec![Format::Exr, Format::Png],
-        K::Quake(_) => vec![Format::Glb],
-        _ => vec![Format::Png],
+        K::Image(slerp_images::ImageFormat::Exr) | K::Texture(_) => hdr_formats(),
+        K::Quake(_) => model_formats(),
+        _ => ldr_formats(),
     }
 }
 
@@ -990,7 +1022,7 @@ fn add_zip_members(c: &mut Contents, path: &Path) {
 pub(crate) fn add_character(c: &mut Contents, character: &slerp_dna::Character) {
     for lod in 0..character.lod_count() {
         let detail = if lod == character.lod() { "shown".to_string() } else { String::new() };
-        push(c, format!("Detail levels/LOD {lod}"), ItemKind::Detail, detail, vec![Format::Glb], Piece::Detail(lod));
+        push(c, format!("Detail levels/LOD {lod}"), ItemKind::Detail, detail, model_formats(), Piece::Detail(lod));
     }
     let mut unique = Unique::new();
     for (folder, rig) in [("Rig controls", &character.head_rig), ("Body rig controls", &character.body_rig)] {

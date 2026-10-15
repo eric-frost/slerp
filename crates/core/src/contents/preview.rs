@@ -76,7 +76,7 @@ impl Contents {
             let format = item.resolve(super::Format::Auto);
             facts.push(("Saved as".into(), format.label().to_string()));
             let name = self.file_name(id, format).unwrap_or_else(|| "panorama".into());
-            let bytes = super::save::picture_bytes(&pano, 0, 0, 0, format)?;
+            let bytes = super::save::picture_bytes(&pano, 0, 0, 0, format, Default::default())?;
             return Ok(Preview { kind: PreviewKind::File { name, bytes }, facts });
         }
         if let Piece::Texture(_) | Piece::MaterialPreview | Piece::MaterialBall | Piece::SavedPicture = piece {

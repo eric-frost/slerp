@@ -90,11 +90,7 @@ pub struct GlbOptions {
     pub placement: Placement,
     /// Write clips with a `Scene` or `Node` selection.
     pub animations: bool,
-    /// Embed pictures' original files where the loader kept them and glTF
-    /// can hold them (PNG, JPEG, Basis Universal KTX2, WebP).  When false,
-    /// or when there is no original, pictures are written as PNG, which
-    /// every glTF reader opens.
-    pub original_images: bool,
+    pub pictures: Pictures,
     /// Write hidden nodes, marked hidden with `KHR_node_visibility`.  When
     /// false their meshes are left out.
     pub hidden: bool,
@@ -102,8 +98,23 @@ pub struct GlbOptions {
 
 impl Default for GlbOptions {
     fn default() -> Self {
-        GlbOptions { placement: Placement::InPlace, animations: true, original_images: true, hidden: true }
+        GlbOptions { placement: Placement::InPlace, animations: true, pictures: Pictures::AsStored, hidden: true }
     }
+}
+
+/// How the file holds its pictures.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pictures {
+    /// The pictures' original files where the loader kept them and glTF
+    /// can hold them (PNG, JPEG, Basis Universal KTX2, WebP), else PNG.
+    #[default]
+    AsStored,
+    /// PNG, which every glTF reader opens.
+    Png,
+    /// Basis Universal KTX2 through `KHR_texture_basisu`, which GPUs load
+    /// without decompressing, in this codec; pictures the extension can't
+    /// hold (sides that aren't multiples of 4, floating point) as PNG.
+    Ktx2(slerp_scene::textures::encode::Ktx2Codec),
 }
 
 /// A written GLB file.

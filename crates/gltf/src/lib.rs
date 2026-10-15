@@ -32,7 +32,7 @@ mod thumbnail;
 mod vrm;
 mod write;
 
-pub use write::{Glb, GlbOptions, Placement, Selection, WriteError, write_glb};
+pub use write::{Glb, GlbOptions, Pictures, Placement, Selection, WriteError, write_glb};
 
 use slerp_scene::{Asset, Limits, LoadError};
 use std::path::{Path, PathBuf};

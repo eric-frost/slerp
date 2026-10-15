@@ -10,7 +10,7 @@
 //! never followed), and the real location of every file is checked against
 //! the output folder once it exists.
 
-use super::{Contents, ContentsError, Format, Item, ItemId, Result, Source, names};
+use super::{Contents, ContentsError, Format, Item, ItemId, Ktx2Codec, Result, Source, names};
 use std::collections::HashSet;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -41,6 +41,54 @@ pub struct ExtractOptions {
     pub centre: bool,
     /// GLB files of clips: the skeleton alone, without the meshes it moves.
     pub skeleton_only: bool,
+    /// The codec of 8-bit KTX2 files, and of a GLB's pictures saved as KTX2.
+    pub ktx2: Ktx2Codec,
+    /// How GLB files hold their pictures.
+    pub glb_pictures: GlbPictures,
+}
+
+/// How a saved GLB file holds its pictures.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum GlbPictures {
+    /// The files the source held where glTF can hold them (PNG, JPEG,
+    /// WebP, Basis Universal KTX2), else PNG.
+    #[default]
+    AsStored,
+    /// Every picture as PNG, which every glTF reader opens.
+    Png,
+    /// Every picture as Basis Universal KTX2 (`KHR_texture_basisu`) in
+    /// [`ExtractOptions::ktx2`]'s codec, which GPUs load without
+    /// decompressing; pictures it can't hold (sides that aren't multiples
+    /// of 4) as PNG.
+    Ktx2,
+}
+
+impl GlbPictures {
+    /// The word for it on the command line.
+    pub fn name(self) -> &'static str {
+        match self {
+            GlbPictures::AsStored => "stored",
+            GlbPictures::Png => "png",
+            GlbPictures::Ktx2 => "ktx2",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            GlbPictures::AsStored => "As stored",
+            GlbPictures::Png => "PNG",
+            GlbPictures::Ktx2 => "KTX2",
+        }
+    }
+
+    pub fn parse(word: &str) -> Option<GlbPictures> {
+        Some(match word.to_ascii_lowercase().as_str() {
+            "stored" | "as-stored" | "original" => GlbPictures::AsStored,
+            "png" => GlbPictures::Png,
+            "ktx2" => GlbPictures::Ktx2,
+            _ => return None,
+        })
+    }
 }
 
 impl Default for ExtractOptions {
@@ -54,6 +102,8 @@ impl Default for ExtractOptions {
             strip: 0,
             centre: false,
             skeleton_only: false,
+            ktx2: Ktx2Codec::default(),
+            glb_pictures: GlbPictures::default(),
         }
     }
 }
