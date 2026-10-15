@@ -116,6 +116,9 @@ pub enum Action {
     /// Whether the thumbnail helper starts a viewer that stays loaded while
     /// it runs (Settings menu; `viewerWithHelper` in the config file).
     SetWithHelper(bool),
+    /// Samples per pixel for 3D scenes (Settings menu;
+    /// `viewerAntialiasing` in the config file).
+    SetAntialiasing(u32),
     /// Opens this file (a DICOM series' slice, a DICOMDIR's image).
     OpenFile(PathBuf),
     /// The Contents panel's buttons: extract, copy, open in an editor.
@@ -266,6 +269,7 @@ impl Viewer {
         crate::stretch_view::load_saved(&saved);
         let mut look = Look::default();
         look.fills = saved.fills.clone();
+        look.samples = start.config.viewer_antialiasing;
         // Lighting carries over between runs, as it does between files.
         if let Some(env) = saved.environment.clone().filter(|p| p.is_file()) {
             look.set_environment(Some(env), &start.waker);
@@ -1041,6 +1045,13 @@ impl Viewer {
             Action::SetWithHelper(on) => {
                 self.config.viewer_with_helper = on;
                 if let Err(e) = Config::save_bool("viewerWithHelper", on) {
+                    self.warn(format!("Couldn't save the setting: {e}"));
+                }
+            }
+            Action::SetAntialiasing(samples) => {
+                self.config.viewer_antialiasing = samples;
+                self.look.samples = samples;
+                if let Err(e) = Config::save_number("viewerAntialiasing", samples.into()) {
                     self.warn(format!("Couldn't save the setting: {e}"));
                 }
             }
@@ -1948,6 +1959,8 @@ impl Viewer {
         let (always_reload, esc_closes) = (self.saved.always_reload, self.saved.esc_closes);
         let keep_alive = self.config.viewer_keep_alive_seconds;
         let with_helper = self.config.viewer_with_helper;
+        let samples = look.samples;
+        let most_samples = self.gfx.gpu.samples_up_to(crate::gfx::TARGET_FORMAT, 8);
         let scene = self.doc.as_mut().and_then(|d| d.scene_mut());
         egui::Panel::top("menu").frame(widgets::menu_bar_frame(&ctx)).show_separator_line(false).show(ui, |ui| {
             widgets::menu_bar(&ctx).ui(ui, |ui| {
@@ -2099,6 +2112,7 @@ impl Viewer {
                     if item(ui, "File Types…", "", true) {
                         actions.push(Action::FileTypes);
                     }
+                    antialiasing_menu(ui, samples, most_samples, actions);
                     // Windows has no warm viewer (see `warm`).
                     if cfg!(unix) {
                         ui.separator();
@@ -2756,6 +2770,29 @@ fn keep_alive_menu(ui: &mut egui::Ui, seconds: u64, actions: &mut Vec<Action>) {
     response
         .response
         .on_hover_text("After the last window closes, keep Slerp loaded for this long, so the next file opens at once");
+}
+
+/// Settings ▸ Antialiasing: how many samples each pixel of a 3D scene is
+/// drawn from.  Choices the GPU can't draw with are greyed out.
+fn antialiasing_menu(ui: &mut egui::Ui, samples: u32, most: u32, actions: &mut Vec<Action>) {
+    const CHOICES: [(u32, &str); 3] = [(1, "Off"), (4, "4×"), (8, "8×")];
+    let response = ui.menu_button("Antialiasing", |ui| {
+        for (n, text) in CHOICES {
+            let enabled = n <= most.max(1);
+            let button = ui.add_enabled(enabled, widgets::RadioButton::new(samples == n, text));
+            if button.on_disabled_hover_text(format!("This GPU draws with at most {most} samples per pixel")).clicked() {
+                actions.push(Action::SetAntialiasing(n));
+            }
+        }
+        // A count set in the config file that isn't one of the choices.
+        if !CHOICES.iter().any(|(n, _)| *n == samples) {
+            ui.add(widgets::RadioButton::new(true, format!("{samples}× (config file)")));
+        }
+    });
+    response.response.on_hover_text(
+        "Smooth the jagged edges of 3D models by drawing each pixel from several samples; \
+         8× is a little smoother than 4× and takes more of the GPU's time and memory",
+    );
 }
 
 /// Writes a screenshot of the window as a PNG, saying so on stderr.

@@ -324,10 +324,13 @@ fn start_device(
         ..wgpu::Limits::default().using_resolution(al.clone()).using_alignment(al.clone())
     };
     // Block-compressed textures upload as they are where the GPU samples
-    // them (see `Gpu::gpu_blocks`).
+    // them (see `Gpu::gpu_blocks`).  The adapter's own format features
+    // allow 8 samples per pixel where WebGPU's guarantee stops at 4 (see
+    // `Gpu::samples_up_to`).
     let wanted = wgpu::Features::PIPELINE_CACHE
         | wgpu::Features::TEXTURE_COMPRESSION_BC
-        | wgpu::Features::TEXTURE_COMPRESSION_ASTC;
+        | wgpu::Features::TEXTURE_COMPRESSION_ASTC
+        | wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
     let features = adapter.features() & wanted;
     // wgpu's allocator takes GPU memory in blocks and keeps the last block
     // of each memory type even when it is empty.  With wgpu's `Performance`
@@ -552,6 +555,29 @@ impl Gpu {
             bc: !self.is_cpu() && f.contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
             astc: !self.is_cpu() && f.contains(wgpu::Features::TEXTURE_COMPRESSION_ASTC),
         }
+    }
+
+    /// The most samples per pixel, up to `wanted`, that this device can
+    /// draw into `format` with, the renderer's depth buffer included: 8 on
+    /// most desktop GPUs, else 4, which every GPU offers, or 1 for no
+    /// antialiasing at all.
+    pub fn samples_up_to(&self, format: wgpu::TextureFormat, wanted: u32) -> u32 {
+        let features = self.device.features();
+        let flags = |f: wgpu::TextureFormat| {
+            if features.contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES) {
+                self.adapter.get_texture_format_features(f).flags
+            } else {
+                f.guaranteed_format_features(features).flags
+            }
+        };
+        let (color, depth) = (flags(format), flags(crate::resources::DEPTH_FORMAT));
+        if !color.contains(wgpu::TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE) {
+            return 1;
+        }
+        [8, 4]
+            .into_iter()
+            .find(|&n| n <= wanted && color.sample_count_supported(n) && depth.sample_count_supported(n))
+            .unwrap_or(1)
     }
 }
 

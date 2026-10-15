@@ -39,7 +39,8 @@ pub struct Look {
     pub key_light: f32,
     pub shadows: bool,
     pub ground_shadow: bool,
-    pub msaa: bool,
+    /// Samples per pixel (`viewerAntialiasing` in the config file).
+    pub samples: u32,
     pub overlays: Overlays,
     pub debug: DebugChannel,
     /// Plays Quake's liquids and skies.  Off by default so a level at rest
@@ -76,7 +77,7 @@ impl Default for Look {
             key_light: 1.0,
             shadows: true,
             ground_shadow: true,
-            msaa: true,
+            samples: RenderSettings::viewer().samples,
             overlays: Overlays::default(),
             debug: DebugChannel::None,
             animate_effects: false,
@@ -168,7 +169,7 @@ impl Look {
             // Only objects stand on an invisible ground: levels have their
             // own floors, and replays of material balls have none.
             ground_shadow: self.ground_shadow && kind == SceneKind::Object,
-            msaa: self.msaa,
+            samples: self.samples,
             overlays: self.overlays,
             environment_rotation: self.rotation.to_radians(),
             environment_intensity: self.intensity,

@@ -129,7 +129,11 @@
 //! studio generated on the GPU, so nothing large ships with the program.
 //! Under objects (not levels), a soft contact shadow is made from a depth
 //! map seen from below the ground.  Khronos PBR Neutral tone mapping by
-//! default, ACES or none on request, and 4x multisampling.
+//! default, ACES or none on request.
+//!
+//! Antialiasing is multisampling, 4 samples per pixel unless
+//! [`RenderSettings::samples`] asks otherwise (the viewer offers off, 4
+//! and 8).
 //!
 //! Vertex data is pulled from storage buffers rather than bound as vertex
 //! buffers, and skinning reads joint matrices from a storage buffer, so

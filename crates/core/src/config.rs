@@ -30,6 +30,11 @@ pub struct Config {
     /// so the first file opened from the file manager opens at once
     /// (Linux).
     pub viewer_with_helper: bool,
+    /// Samples per pixel the viewer draws 3D scenes with, which smooth
+    /// their jagged edges: 1 turns antialiasing off, and the viewer offers
+    /// 4 and 8 (taking the most its GPU allows up to this).  Thumbnails
+    /// always use 4.
+    pub viewer_antialiasing: u32,
     /// Volumes (NIfTI, NRRD, TIFF stacks, HDF5 arrays) up to this many
     /// megabytes are loaded into memory by the viewer so scrolling through
     /// slices and switching planes is instant; bigger ones are read from
@@ -56,6 +61,7 @@ impl Default for Config {
             animation_libraries: Vec::new(),
             viewer_keep_alive_seconds: 30,
             viewer_with_helper: true,
+            viewer_antialiasing: 4,
             volume_memory_mb: 1024,
             image_memory_mb: 512,
             minecraft_textures: String::new(),

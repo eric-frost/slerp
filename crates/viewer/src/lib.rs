@@ -345,6 +345,7 @@ pub fn run(file: Option<PathBuf>, class: Option<String>) -> Result<(), ViewerErr
     //    between its calls into the window system's libraries, since those
     //    read the environment without a lock (`shell::env_channel`).
     let blocks = likely_gpu_blocks(&policy);
+    let samples = config.viewer_antialiasing;
     let wake = Wake::default();
     let (mut keeper, env_requests) = shell::env_channel(wake.clone());
     let (gpu_tx, gpu_rx) = mpsc::channel();
@@ -368,7 +369,7 @@ pub fn run(file: Option<PathBuf>, class: Option<String>) -> Result<(), ViewerErr
                     gpu_wake.wake();
                     let start = Instant::now();
                     let mut renderer = Renderer::new(&gpu, gfx::TARGET_FORMAT);
-                    renderer.warm_up(&gpu);
+                    renderer.warm_up(&gpu, samples);
                     if timing {
                         eprintln!(
                             "slerp view: renderer warmed up at {:.0} ms ({:.0} ms)",
@@ -454,7 +455,7 @@ pub fn stay_ready(helper: u32) -> Result<(), ViewerError> {
     //    exists, so the environment can change without care.
     let gpu = Arc::new(slerp_render::open_gpu(&policy).map_err(|e| ViewerError::Gpu(e.to_string()))?);
     let mut renderer = Renderer::new(&gpu, gfx::TARGET_FORMAT);
-    renderer.warm_up(&gpu);
+    renderer.warm_up(&gpu, config.viewer_antialiasing);
     renderer.trim();
     // 3. The window system, for the windows to come.
     let mut event_loop =

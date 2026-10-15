@@ -7,7 +7,7 @@
 //!                   [--key STRENGTH] [--exposure STOPS] [--yaw DEGREES]
 //!                   SCENE OUT.png
 //!                   [--hdr ENV.hdr] [--pitch DEGREES] [--anim CLIP@SECONDS]
-//!                   [--ao on|off] [--viewer-frame WxH]
+//!                   [--ao on|off] [--viewer-frame WxH] [--samples N]
 //! SCENE is a glTF/GLB/VRM or Quake/Half-Life file, or `spheres` (a metallic/roughness grid), `shapes` (a cube, a
 //! sphere and a plane), `quake` (a lightmapped wall, a liquid and a sky),
 //! `skin` (a bent, skinned and morphed tube), `alpha` (masked and blended
@@ -40,6 +40,7 @@ fn main() {
     let mut animation: Option<(usize, f32)> = None;
     let mut viewer_frame: Option<(u32, u32)> = None;
     let mut ao: Option<bool> = None;
+    let mut samples: Option<u32> = None;
     let mut positional = Vec::new();
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -54,6 +55,7 @@ fn main() {
             "--pitch" => pitch = args.next().and_then(|s| s.parse::<f32>().ok()),
             "--hdr" => hdr = args.next(),
             "--ao" => ao = args.next().map(|v| v == "on"),
+            "--samples" => samples = args.next().and_then(|s| s.parse().ok()),
             "--viewer-frame" => {
                 viewer_frame = args.next().and_then(|s| {
                     let (w, h) = s.split_once('x')?;
@@ -188,6 +190,7 @@ fn main() {
     settings.exposure = exposure;
     settings.time = 1.3;
     settings.ao = ao.unwrap_or(settings.ao);
+    settings.samples = samples.unwrap_or(settings.samples);
     match background.as_deref() {
         Some("transparent") => settings.background = Background::Transparent,
         Some("env") => settings.background = Background::Environment { blur: 0.6 },
@@ -222,6 +225,7 @@ fn main() {
         let mut vs = RenderSettings::viewer();
         vs.overlays = settings.overlays;
         vs.ao = settings.ao;
+        vs.samples = settings.samples;
         let view = cam.view(w as f32 / h as f32);
         for i in 0..12 {
             let t = Instant::now();

@@ -95,8 +95,10 @@ pub struct RenderSettings {
     /// shadow plus the key light's shadow there.  Levels never get one,
     /// since they have their own floors.
     pub ground_shadow: bool,
-    /// 4x multisampling.
-    pub msaa: bool,
+    /// Samples per pixel, which smooth the edges of surfaces, lines and
+    /// points: 1 is no antialiasing.  The renderer takes the most the GPU offers up to
+    /// this (`Gpu::samples_up_to`).
+    pub samples: u32,
     pub overlays: Overlays,
     /// Radians around +Y.
     pub environment_rotation: f32,
@@ -140,7 +142,7 @@ impl RenderSettings {
             tonemap: Tonemap::PbrNeutral,
             shadows: true,
             ground_shadow: true,
-            msaa: true,
+            samples: 4,
             overlays: Overlays::default(),
             environment_rotation: 0.0,
             environment_intensity: 1.0,
@@ -843,12 +845,13 @@ impl Renderer {
         })
     }
 
-    /// Creates the pipelines a typical scene needs, so the first frame
-    /// doesn't wait for them.  Optional; the helper calls it at startup.
-    pub fn warm_up(&mut self, gpu: &Gpu) {
+    /// Creates the pipelines a typical scene drawn with `samples` per pixel
+    /// needs, so the first frame doesn't wait for them.  Optional; the
+    /// viewer calls it at startup.
+    pub fn warm_up(&mut self, gpu: &Gpu, samples: u32) {
         self.ensure_environment(gpu);
-        let samples = 4;
         for format in [self.format, READBACK_FORMAT] {
+            let samples = gpu.samples_up_to(format, samples);
             for blend in [false, true] {
                 self.pipeline(gpu, Kind::Surface { topology: 0, cull: true, blend, mirrored: false }, format, samples);
             }
@@ -999,8 +1002,7 @@ impl Renderer {
         let step = crate::trace::Step::new("environment and targets");
         self.ensure_environment(gpu);
         let size = (size.0.max(1), size.1.max(1));
-        let multisamples = gpu.adapter.get_texture_format_features(format).flags.sample_count_supported(4);
-        let samples = if settings.msaa && multisamples { 4 } else { 1 };
+        let samples = gpu.samples_up_to(format, settings.samples);
         self.ensure_targets(&gpu.device, size, samples, format);
         step.done(&gpu.device);
 
