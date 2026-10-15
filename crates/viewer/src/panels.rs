@@ -14,7 +14,7 @@ use crate::texture_view::GalleryView;
 use egui::{Slider, Ui};
 use slerp_core::MaterialState;
 use slerp_render::{DebugChannel, Tonemap};
-use slerp_scene::{AlphaMode, Effect, Material, Scene, Shape, TexRef};
+use slerp_scene::{Scene, Shape};
 use slerp_theme::widgets;
 
 /*┌─────────────────╮
@@ -1130,7 +1130,7 @@ fn group(n: u64) -> String {
 
 /// The Inspector panel: what the file is and holds.  `dock` frames it.
 pub(crate) fn inspector_contents(v: &mut Viewer, ui: &mut Ui) {
-    let Viewer { doc, gfx, ui: state, actions, .. } = v;
+    let Viewer { doc, gfx, actions, .. } = v;
     if let Some(doc) = doc {
         section(ui, "File", true, |ui| file_section(ui, doc));
         // A document's header facts are in the File section already.
@@ -1145,15 +1145,10 @@ pub(crate) fn inspector_contents(v: &mut Viewer, ui: &mut Ui) {
         if let Content::Volume(v) = &doc.content {
             crate::volume_view::inspector(ui, v);
         }
+        // The scene's nodes, materials and textures are in the Contents
+        // panel, with what each is made of.
         if let Some(view) = doc.scene_mut() {
             section(ui, "Statistics", true, |ui| stats(ui, view, gfx));
-            section(ui, "Scene", false, |ui| tree(ui, view, &mut state.tree_filter, &mut state.show_all_nodes));
-            if !view.scene.materials.is_empty() {
-                section(ui, "Materials", false, |ui| materials(ui, view, &mut state.thumbs));
-            }
-            if !view.scene.textures.is_empty() {
-                section(ui, "Textures", false, |ui| textures(ui, &view.scene));
-            }
         }
     }
     section(ui, "GPU", false, |ui| {
@@ -1301,244 +1296,6 @@ fn texture_bytes(t: &slerp_scene::Texture) -> u64 {
             slerp_scene::textures::Pixels::Blocks(_, v) => v.len() as u64,
         })
         .sum()
-}
-
-fn tree(ui: &mut Ui, view: &mut SceneView, filter: &mut String, show_all: &mut bool) {
-    ui.add(widgets::text_field(ui.ctx(), filter).hint_text("Find a node").desired_width(f32::INFINITY));
-    check(ui, show_all, "Show joints and empty nodes");
-    let s = &view.scene;
-    // Which nodes hold a mesh at or below them, computed leaves first.
-    let n = s.nodes.len();
-    let mut has_mesh = vec![false; n];
-    let parents = s.parents();
-    let mut order: Vec<usize> = Vec::with_capacity(n);
-    let mut stack: Vec<usize> = s.roots.clone();
-    let mut seen = vec![false; n];
-    while let Some(i) = stack.pop() {
-        if i < n && !seen[i] {
-            seen[i] = true;
-            order.push(i);
-            stack.extend(s.nodes[i].children.iter().copied());
-        }
-    }
-    for &i in order.iter().rev() {
-        if s.nodes[i].mesh.is_some() {
-            has_mesh[i] = true;
-        }
-        if has_mesh[i]
-            && let Some(p) = parents[i]
-        {
-            has_mesh[p] = true;
-        }
-    }
-    let mut changes: Vec<(usize, bool)> = Vec::new();
-    let f = filter.to_lowercase();
-    egui::ScrollArea::vertical().id_salt("tree").max_height(420.0).show(ui, |ui| {
-        if !f.is_empty() {
-            for (i, node) in s.nodes.iter().enumerate() {
-                if node.name.to_lowercase().contains(&f) && (*show_all || has_mesh[i]) {
-                    node_row(ui, s, i, &mut changes);
-                }
-            }
-        } else {
-            let mut visited = vec![false; n];
-            for &r in &s.roots {
-                node_tree(ui, s, r, 0, *show_all, &has_mesh, &mut visited, &mut changes);
-            }
-        }
-    });
-    for (i, vis) in changes {
-        view.set_visible(i, vis);
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn node_tree(
-    ui: &mut Ui,
-    s: &Scene,
-    i: usize,
-    depth: usize,
-    show_all: bool,
-    has_mesh: &[bool],
-    visited: &mut [bool],
-    changes: &mut Vec<(usize, bool)>,
-) {
-    if i >= s.nodes.len() || visited[i] || !(show_all || has_mesh[i]) {
-        return;
-    }
-    visited[i] = true;
-    let node = &s.nodes[i];
-    let kids: Vec<usize> =
-        node.children.iter().copied().filter(|&c| c < s.nodes.len() && (show_all || has_mesh[c])).collect();
-    if kids.is_empty() {
-        node_row(ui, s, i, changes);
-        return;
-    }
-    let id = ui.make_persistent_id(("node", i));
-    egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, depth < 1)
-        .show_header(ui, |ui| node_row(ui, s, i, changes))
-        .body(|ui| {
-            for c in kids {
-                node_tree(ui, s, c, depth + 1, show_all, has_mesh, visited, changes);
-            }
-        });
-}
-
-fn node_row(ui: &mut Ui, s: &Scene, i: usize, changes: &mut Vec<(usize, bool)>) {
-    let node = &s.nodes[i];
-    let mut visible = node.visible;
-    let kind = if node.skin.is_some() {
-        "skinned mesh"
-    } else if node.mesh.is_some() {
-        "mesh"
-    } else if s.skins.iter().any(|k| k.joints.contains(&i)) {
-        "joint"
-    } else {
-        "node"
-    };
-    let name = if node.name.is_empty() { format!("#{i}") } else { node.name.clone() };
-    let tip = match node.mesh.and_then(|m| s.meshes.get(m)) {
-        Some(m) => format!(
-            "{kind}: {} triangles, {} primitives",
-            group(m.primitives.iter().map(|p| p.triangle_count() as u64).sum()),
-            m.primitives.len()
-        ),
-        None => kind.to_string(),
-    };
-    if ui.add(widgets::CheckBox::new(&mut visible, name)).on_hover_text(tip).changed() {
-        changes.push((i, visible));
-    }
-}
-
-fn materials(
-    ui: &mut Ui,
-    view: &mut SceneView,
-    thumbs: &mut std::collections::HashMap<(u64, usize), egui::TextureHandle>,
-) {
-    let s = &view.scene;
-    egui::ScrollArea::vertical().id_salt("materials").max_height(200.0).show(ui, |ui| {
-        let mut list = widgets::List::new(ui, "materials");
-        for (i, m) in s.materials.iter().enumerate() {
-            let name = if m.name.is_empty() { format!("Material {i}") } else { m.name.clone() };
-            if list.row(ui, i, view.selected_material == Some(i), name).clicked() {
-                view.selected_material = Some(i);
-            }
-        }
-        if let Some(i) = list.finish(ui) {
-            view.selected_material = Some(i);
-        }
-    });
-    let Some(m) = view.selected_material.and_then(|i| s.materials.get(i)) else {
-        ui.label(egui::RichText::new("Pick a material to see its channels.").weak());
-        return;
-    };
-    ui.separator();
-    // One thumbnail made per frame at most, so opening a material with
-    // several 4K maps doesn't stall the window.
-    let mut budget = 1;
-    let ctx = ui.ctx().clone();
-    let mut slot = |ui: &mut Ui, label: &str, r: &Option<TexRef>| {
-        let Some(r) = r else { return };
-        let key = (view.id, r.texture);
-        if !thumbs.contains_key(&key)
-            && budget > 0
-            && let Some(t) = s.textures.get(r.texture)
-        {
-            budget -= 1;
-            let img = slerp_scene::textures::thumbnail(t, 128);
-            let color =
-                egui::ColorImage::from_rgba_unmultiplied([img.width as usize, img.height as usize], &img.pixels);
-            thumbs.insert(
-                key,
-                ctx.load_texture(format!("mat-{}-{}", view.id, r.texture), color, egui::TextureOptions::LINEAR),
-            );
-        }
-        ui.label(egui::RichText::new(label).weak());
-        match thumbs.get(&key) {
-            Some(h) => {
-                let t = &s.textures[r.texture];
-                let info = format!(
-                    "{} × {}, {} {}, UV set {}",
-                    t.width(),
-                    t.height(),
-                    t.source.container,
-                    t.source.format,
-                    r.uv_set
-                );
-                ui.add(egui::Image::new(h).fit_to_exact_size(egui::vec2(64.0, 64.0))).on_hover_ui(|ui| {
-                    ui.add(egui::Image::new(h).fit_to_exact_size(egui::vec2(256.0, 256.0)));
-                    ui.label(&info);
-                });
-            }
-            None => {
-                crate::app::spinner(ui, 16.0);
-                ctx.request_repaint();
-            }
-        }
-        ui.end_row();
-    };
-    form(ui, "material-detail", |ui| {
-        let row = |ui: &mut Ui, k: &str, v: String| {
-            ui.label(egui::RichText::new(k).weak());
-            ui.label(v);
-            ui.end_row();
-        };
-        let c = m.base_color;
-        ui.label(egui::RichText::new("Base colour").weak());
-        let color = egui::Color32::from(egui::Rgba::from_rgba_unmultiplied(c.x, c.y, c.z, c.w));
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(40.0, 16.0), egui::Sense::hover());
-        ui.painter().rect_filled(rect, 3.0, color);
-        ui.end_row();
-        slot(ui, "Base colour map", &m.base_color_texture);
-        row(ui, "Metallic", format!("{:.2}", m.metallic));
-        row(ui, "Roughness", format!("{:.2}", m.roughness));
-        slot(ui, "Metal/rough map", &m.metallic_roughness_texture);
-        slot(ui, "Normal map", &m.normal_texture);
-        slot(ui, "Occlusion map", &m.occlusion_texture);
-        if m.emissive != glam::Vec3::ZERO || m.emissive_texture.is_some() {
-            row(ui, "Emissive", format!("{:.2} {:.2} {:.2}", m.emissive.x, m.emissive.y, m.emissive.z));
-            slot(ui, "Emissive map", &m.emissive_texture);
-        }
-        slot(ui, "Height map", &m.height_texture);
-        slot(ui, "Lightmap", &m.lightmap_texture);
-        row(ui, "Alpha", alpha_name(m));
-        row(ui, "Sides", if m.double_sided { "both".into() } else { "front".into() });
-        if m.unlit {
-            row(ui, "Shading", "unlit".into());
-        }
-        if m.clearcoat > 0.0 {
-            row(ui, "Clearcoat", format!("{:.2}, roughness {:.2}", m.clearcoat, m.clearcoat_roughness));
-        }
-        if m.ior != 1.5 || m.specular != 1.0 {
-            row(ui, "Specular", format!("{:.2}, IOR {:.2}", m.specular, m.ior));
-        }
-        if m.effect != Effect::None {
-            row(ui, "Effect", format!("{:?}", m.effect));
-        }
-    });
-    ui.label(egui::RichText::new("Display ▸ Show picks one channel for the whole scene.").weak().small());
-}
-
-fn alpha_name(m: &Material) -> String {
-    match m.alpha_mode {
-        AlphaMode::Opaque => "opaque".into(),
-        AlphaMode::Mask(c) => format!("cut out below {c:.2}"),
-        AlphaMode::Blend => "blended".into(),
-    }
-}
-
-fn textures(ui: &mut Ui, s: &Scene) {
-    egui::ScrollArea::vertical().id_salt("textures").max_height(260.0).show(ui, |ui| {
-        form(ui, "texture-list", |ui| {
-            for (i, t) in s.textures.iter().enumerate() {
-                ui.label(egui::RichText::new(format!("{i}")).weak());
-                let format =
-                    if t.source.format.is_empty() { t.source.container.clone() } else { t.source.format.clone() };
-                ui.label(format!("{} × {}  {}  {}", t.width(), t.height(), format, bytes(texture_bytes(t))));
-                ui.end_row();
-            }
-        });
-    });
 }
 
 //endregion

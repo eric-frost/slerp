@@ -89,7 +89,6 @@ fn carry_scene(old: &SceneView, new: &mut SceneView) {
     for (node, visible) in carry_visibility(&old.scene, &old.initial_visible, &new.scene, same) {
         new.set_visible(node, visible);
     }
-    new.selected_material = old.selected_material.filter(|&m| m < new.scene.materials.len());
     if let (Some(o), Some(n)) = (&old.dna, &mut new.dna) {
         n.keep_from(o);
     }

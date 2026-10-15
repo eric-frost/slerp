@@ -29,6 +29,10 @@ pub struct TreeRow {
     /// Weak text at the right edge: bytes, or empty when not known.  The
     /// column takes no room while no row in view has one.
     pub size: String,
+    /// `Some(checked)` draws a check box before the picture and label (a
+    /// node shown or hidden); clicking it sends [`TreeEvent::Check`]
+    /// instead of picking the row.
+    pub check: Option<bool>,
     /// Drawn weaker, for things that hold nothing (markers).
     pub dim: bool,
     pub selected: bool,
@@ -56,6 +60,8 @@ pub enum TreeEvent {
     SelectAll,
     /// A right click.
     Context(usize),
+    /// The row's check box was clicked: it asks to become `checked`.
+    Check { row: usize, checked: bool },
 }
 
 /// What [`tree`] returns.
@@ -208,26 +214,38 @@ pub fn tree(
                     vec2(ARROW, row_h),
                 );
                 let on_arrow = response.interact_pointer_pos().is_some_and(|p| arrow.contains(p));
+                let check_side = (row_h - 6.0).min(ui.spacing().icon_width);
+                let check = r.check.map(|on| {
+                    let at = Rect::from_min_size(
+                        pos2(arrow.right() + 2.0, rect.center().y - check_side / 2.0),
+                        vec2(check_side, check_side),
+                    );
+                    (on, at)
+                });
+                let on_check = check
+                    .is_some_and(|(_, at)| response.interact_pointer_pos().is_some_and(|p| at.expand(2.0).contains(p)));
                 if response.clicked() {
-                    match r.folder {
-                        Some(open) if on_arrow => events.push(TreeEvent::SetOpen { row: i, open: !open }),
+                    match (r.folder, check) {
+                        (Some(open), _) if on_arrow => events.push(TreeEvent::SetOpen { row: i, open: !open }),
+                        (_, Some((on, _))) if on_check => events.push(TreeEvent::Check { row: i, checked: !on }),
                         _ => events.push(TreeEvent::Pick { row: i, extend: mods.shift, toggle: mods.command }),
                     }
                 }
-                if response.double_clicked() && !on_arrow {
+                if response.double_clicked() && !on_arrow && !on_check {
                     events.push(TreeEvent::Activate(i));
                 }
                 if response.secondary_clicked() {
                     events.push(TreeEvent::Context(i));
                 }
-                if response.drag_started() && !on_arrow {
+                if response.drag_started() && !on_arrow && !on_check {
                     drag_started = Some(i);
                 }
                 if response.hovered() {
                     hovered = Some(i);
                 }
 
-                // Draw: background, arrow, label, kind, detail, size.
+                // Draw: background, arrow, check box, picture, label, kind,
+                // detail, size.
                 let (bg, fg) = if r.selected {
                     (Some(palette.highlight), palette.highlighted_text)
                 } else if response.hovered() {
@@ -243,6 +261,12 @@ pub fn tree(
                     super::paint_arrow(ui, arrow, fg, if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 });
                 }
                 let mut text_x = arrow.right() + 2.0;
+                if let Some((on, at)) = check {
+                    let hovered = response.hover_pos().is_some_and(|p| at.expand(2.0).contains(p));
+                    let pressed = on_check && response.is_pointer_button_down_on();
+                    super::paint_indicator(&painter, &palette, at, on, false, pressed, hovered);
+                    text_x = at.right() + 4.0;
+                }
                 if let Some((texture, size)) = r.thumb {
                     let side = row_h - 4.0;
                     let scale = side / size.x.max(size.y).max(1.0);

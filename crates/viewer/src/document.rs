@@ -408,7 +408,6 @@ impl MaterialView {
         let mut view = SceneView::new(scene, gfx, aspect);
         std::mem::swap(&mut view.cameras, &mut self.view.cameras);
         view.cameras.set_bounds(view.gpu.bounds);
-        view.selected_material = self.view.selected_material;
         self.view = view;
     }
 

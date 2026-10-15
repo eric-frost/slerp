@@ -1057,6 +1057,40 @@ fn glb_pictures_can_be_ktx2() {
 
 //endregion
 
+/*┌─────────────────╮
+| Details         |
+└─────────────────╯*/
+//region Details
+
+#[test]
+fn pieces_say_what_they_are_made_of() {
+    let c = scene_contents();
+    let scene = sample_scene();
+    let facts = |path: &str, scene: Option<&Scene>| c.details(item(&c, path).id, scene);
+    let has = |facts: &[(String, String)], k: &str, v: &str| facts.iter().any(|(a, b)| a == k && b == v);
+
+    let body = facts("Meshes/Body", Some(&scene));
+    assert!(
+        has(&body, "Triangles", "1") && has(&body, "Blend shapes", "2") && has(&body, "Attributes", "UVs"),
+        "{body:?}"
+    );
+    assert!(has(&body, "Materials", "Skin"), "{body:?}");
+    // Scene pieces need the scene; pictures don't.
+    assert!(facts("Meshes/Body", None).is_empty());
+    let skin = facts("Materials/Skin", Some(&scene));
+    assert!(has(&skin, "Base colour map", "Skin Colour") && has(&skin, "Used by", "1 mesh"), "{skin:?}");
+    let hat = c.items().iter().find(|i| i.kind == ItemKind::Node && i.name() == "Hat_Cap").unwrap();
+    let hat = c.details(hat.id, Some(&scene));
+    assert!(has(&hat, "Position", "0, 2, 0") && !hat.iter().any(|(k, _)| k == "Rotation"), "{hat:?}");
+    let picture = c.items().iter().find(|i| i.kind == ItemKind::Texture).unwrap();
+    let picture = c.details(picture.id, None);
+    assert!(has(&picture, "Size", "2 × 2") && picture.iter().any(|(k, _)| k == "In memory"), "{picture:?}");
+    let walk = facts("Animations/Walk", Some(&scene));
+    assert!(has(&walk, "Length", "1.5 s"), "{walk:?}");
+}
+
+//endregion
+
 #[test]
 fn data_textures_save_as_linear_ktx2_and_dds() {
     // A normal map whose PNG didn't say it holds data rather than colour:

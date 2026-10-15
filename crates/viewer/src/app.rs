@@ -163,8 +163,6 @@ pub struct UiState {
     pub shot: ShotDialog,
     pub morph_filter: String,
     pub clip_filter: String,
-    pub tree_filter: String,
-    pub show_all_nodes: bool,
     /// The clip the clip list last showed as selected.
     pub shown_clip: Option<usize>,
     /// The part of the file (a WAD's map) asked for and still loading, which
@@ -316,8 +314,6 @@ impl Viewer {
                 shot: ShotDialog { open: false, width: 1920, height: 1080, transparent: false },
                 morph_filter: String::new(),
                 clip_filter: String::new(),
-                tree_filter: String::new(),
-                show_all_nodes: false,
                 shown_clip: None,
                 requested_part: None,
                 thumbs: Default::default(),

@@ -43,6 +43,7 @@
 //!   are written to.
 //! - `thumbs` draws the row pictures of meshes, nodes and collections.
 
+mod details;
 mod export;
 mod exr;
 mod extract;

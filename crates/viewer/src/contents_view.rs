@@ -28,12 +28,14 @@
 //! needs to.
 
 use super::{Action, Document, Purpose, Viewer, card, heading2, loader, short_name};
+#[path = "contents_details.rs"]
+mod details;
 #[path = "contents_thumbs.rs"]
 mod thumbs;
 use egui::Ui;
 use slerp_core::contents::{
-    Contents, ExtractOptions, Format, GlbPictures, ItemId, ItemKey, ItemKind, Ktx2Codec, PreviewKind, Selected, Show,
-    TempFolder,
+    Contents, ExtractOptions, Format, GlbPictures, ItemId, ItemKey, ItemKind, Ktx2Codec, Piece, PreviewKind, Selected,
+    Show, Source, TempFolder,
 };
 use slerp_theme::widgets::{self, TreeEvent, TreeRow};
 use std::collections::{HashMap, HashSet};
@@ -170,7 +172,16 @@ impl Tree {
     /// The nodes shown, top to bottom: folders open in `open` show their
     /// children.  With a `filter`, only items whose path contains it (and
     /// the folders leading to them) show, all folders open.
-    pub fn rows(&self, contents: &Contents, open: &HashSet<String>, filter: &str) -> Vec<usize> {
+    /// The rows to draw: the open folders' contents, or with `filter`
+    /// whatever matches it and the folders it is in, leaving out the items
+    /// in `hidden` with what is beneath them.
+    pub fn rows(
+        &self,
+        contents: &Contents,
+        open: &HashSet<String>,
+        filter: &str,
+        hidden: &HashSet<ItemId>,
+    ) -> Vec<usize> {
         let needle = filter.trim().to_lowercase();
         let keep: Option<Vec<bool>> = (!needle.is_empty()).then(|| {
             let mut keep = vec![false; self.nodes.len()];
@@ -187,7 +198,7 @@ impl Tree {
         let mut out = Vec::new();
         let mut stack: Vec<usize> = self.roots.iter().rev().copied().collect();
         while let Some(i) = stack.pop() {
-            if keep.as_ref().is_some_and(|k| !k[i]) {
+            if keep.as_ref().is_some_and(|k| !k[i]) || self.nodes[i].item.is_some_and(|id| hidden.contains(&id)) {
                 continue;
             }
             out.push(i);
@@ -340,6 +351,11 @@ pub struct State {
     /// The codec of KTX2 files and of GLB pictures saved as KTX2.
     pub ktx2: Ktx2Codec,
     pub glb_pictures: GlbPictures,
+    /// Joints and empty nodes (nodes with no mesh at or beneath them) are
+    /// listed; by default they are left out, as they crowd a rig's tree.
+    show_bare: bool,
+    /// Those nodes' items, found once the file's scene is in the view.
+    bare: Option<HashSet<ItemId>>,
     /// A new row to scroll into view.
     scroll_to: Option<usize>,
     /// The entry being shown, and the request that is preparing it.
@@ -411,6 +427,8 @@ impl State {
             skeleton_only: false,
             ktx2: Ktx2Codec::default(),
             glb_pictures: GlbPictures::default(),
+            show_bare: false,
+            bare: None,
             scroll_to: None,
             shown: None,
             request: 0,
@@ -440,7 +458,30 @@ impl State {
     }
 
     fn refresh_rows(&mut self) {
-        self.rows = self.tree.rows(&self.contents, &self.open, &self.filter);
+        let none = HashSet::new();
+        let hidden = self.bare.as_ref().filter(|_| !self.show_bare).unwrap_or(&none);
+        self.rows = self.tree.rows(&self.contents, &self.open, &self.filter, hidden);
+    }
+
+    /// Notes which node items stand for joints and empty nodes, from the
+    /// scene shown, the first time there is one.
+    fn find_bare(&mut self, scene: &slerp_scene::Scene) {
+        if self.bare.is_some() || !self.pieces() {
+            return;
+        }
+        let holds = holds_mesh(scene);
+        let bare: HashSet<ItemId> = self
+            .contents
+            .items()
+            .iter()
+            .filter(|it| match &it.source {
+                Source::Piece(Piece::Node(n)) => !holds.get(*n).copied().unwrap_or(true),
+                _ => false,
+            })
+            .map(|it| it.id)
+            .collect();
+        self.bare = Some(bare);
+        self.refresh_rows();
     }
 
     /// Replaces the listing after the file changed on disk, keeping what
@@ -460,6 +501,8 @@ impl State {
             self.selected_nodes().iter().map(|&n| self.tree.nodes[n].path.clone()).collect();
         self.contents = contents;
         self.tree = Tree::build(&self.contents);
+        // Item ids may have changed; the next frame finds them again.
+        self.bare = None;
         self.refresh_rows();
         self.selection.clear();
         // Item numbers change with the listing.
@@ -895,7 +938,9 @@ fn show_node(v: &mut Viewer, node: usize) {
 }
 
 /// The facts the panel lists about a piece.
-fn piece_facts(contents: &Contents, id: ItemId) -> Vec<(String, String)> {
+/// `scene` is the file's scene in the view, for what a mesh, node,
+/// material or clip is made of.
+fn piece_facts(contents: &Contents, id: ItemId, scene: Option<&slerp_scene::Scene>) -> Vec<(String, String)> {
     let Some(item) = contents.item(id) else { return Vec::new() };
     let mut facts = vec![("Item".to_string(), item.path.clone())];
     let mut kind = item.kind.label().to_string();
@@ -903,9 +948,11 @@ fn piece_facts(contents: &Contents, id: ItemId) -> Vec<(String, String)> {
         first.make_ascii_uppercase();
     }
     facts.push(("Type".into(), kind));
-    if !item.detail.is_empty() {
+    let details = contents.details(id, scene);
+    if details.is_empty() && !item.detail.is_empty() {
         facts.push(("About".into(), item.detail.clone()));
     }
+    facts.extend(details);
     if item.size > 0 {
         facts.push(("Size in file".into(), super::bytes(item.size)));
     }
@@ -933,7 +980,8 @@ fn show_item(v: &mut Viewer, id: ItemId) {
     }
     state.shown = key;
     state.preparing = None;
-    state.facts = piece_facts(&state.contents, id);
+    let own = v.doc.as_ref().filter(|d| state.is_own(d)).or(state.parked.as_ref());
+    state.facts = piece_facts(&state.contents, id, own.and_then(|d| d.scene()).map(|view| &view.scene));
     if show == Show::Facts {
         return;
     }
@@ -1713,8 +1761,9 @@ fn open_in(editor: Editor, file: &Path) -> Result<(), String> {
 └─────────────────╯*/
 //region Panel
 
-/// Draws one node as a row.
-fn row_of(state: &State, node: usize, selected: bool) -> TreeRow {
+/// Draws one node as a row.  `shown` is each scene node's visibility in
+/// the view, for the check boxes of node rows.
+fn row_of(state: &State, node: usize, selected: bool, shown: Option<&[bool]>) -> TreeRow {
     let n = &state.tree.nodes[node];
     let item = n.item.and_then(|id| state.contents.item(id));
     let folder = state.tree.is_folder(node).then(|| state.open.contains(&n.path) || !state.filter.is_empty());
@@ -1738,6 +1787,10 @@ fn row_of(state: &State, node: usize, selected: bool) -> TreeRow {
         (None, None) => (String::new(), String::new(), String::new()),
     };
     let thumb = item.filter(|it| thumbs::has_thumb(it.kind)).and_then(|it| thumbs::row(state, it.id));
+    let check = match item.map(|it| &it.source) {
+        Some(Source::Piece(Piece::Node(n))) => shown.and_then(|s| s.get(*n).copied()),
+        _ => None,
+    };
     TreeRow {
         depth: n.depth,
         label: n.name.clone(),
@@ -1745,6 +1798,7 @@ fn row_of(state: &State, node: usize, selected: bool) -> TreeRow {
         kind,
         detail,
         size,
+        check,
         dim: item.is_some_and(|it| it.kind == ItemKind::Marker || it.locked),
         selected,
         thumb,
@@ -1781,11 +1835,28 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
     });
     state.set_filter(filter);
 
+    // 1a. Joints and empty nodes are found once the file's scene is in the
+    //     view, and left out unless asked for; node rows show whether the
+    //     view shows them.
+    let own_scene = v.doc.as_ref().filter(|d| state.is_own(d)).and_then(|d| d.scene());
+    if let Some(view) = own_scene {
+        state.find_bare(&view.scene);
+    }
+    let shown_nodes: Option<Vec<bool>> = own_scene.map(|view| view.scene.nodes.iter().map(|n| n.visible).collect());
+    if state.bare.as_ref().is_some_and(|b| !b.is_empty())
+        && ui
+            .add(widgets::CheckBox::new(&mut state.show_bare, "Joints and empty nodes"))
+            .on_hover_text("List the nodes with no mesh at or beneath them, such as a skeleton's joints")
+            .changed()
+    {
+        state.refresh_rows();
+    }
+
     // 2. The tree takes the panel's height but for what is below it (the
     //    selection's summary, the buttons and the item's facts, measured in
     //    the last frame), and never less than 40% of it.
     let room = ui.available_height();
-    let tree_height = (room - state.below_tree - 4.0).max(room * 0.4).max(120.0);
+    let tree_height = (room - state.below_tree - ui.spacing().item_spacing.y).max(room * 0.4).max(120.0).min(room);
     let rows = state.rows.len();
     let cursor_row = state.selection.cursor.and_then(|c| state.rows.iter().position(|&r| r == c));
     let scroll_to = state.scroll_to.take();
@@ -1795,7 +1866,7 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
             let selected = snapshot.selection.set.clone();
             widgets::tree(ui, "contents-tree", rows, cursor_row, scroll_to, |i| {
                 let node = snapshot.rows[i];
-                row_of(snapshot, node, selected.contains(&node))
+                row_of(snapshot, node, selected.contains(&node), shown_nodes.as_deref())
             })
         })
         .inner;
@@ -1808,6 +1879,7 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
 
     // 3. Apply what the user did.
     let mut shown_node = None;
+    let mut checks: Vec<(usize, bool)> = Vec::new();
     for event in events {
         match event {
             TreeEvent::Pick { row, extend, toggle } => {
@@ -1854,6 +1926,14 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
                 let rows_now = state.rows.clone();
                 state.selection.select_all(&rows_now);
             }
+            TreeEvent::Check { row, checked } => {
+                let item = state.rows.get(row).and_then(|&n| state.tree.nodes[n].item);
+                if let Some(Source::Piece(Piece::Node(n))) =
+                    item.and_then(|id| state.contents.item(id)).map(|it| &it.source)
+                {
+                    checks.push((*n, checked));
+                }
+            }
             TreeEvent::Context(row) => {
                 if let Some(&node) = state.rows.get(row)
                     && !state.selection.set.contains(&node)
@@ -1875,129 +1955,201 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
     }
     shown = shown.or(shown_node);
 
-    // 4. What is selected, the format, and the buttons.
-    let below_top = ui.cursor().top();
-    ui.add_space(4.0);
-    let picked = state.selected_items();
-    let summary = match (state.selection.set.len(), picked.len()) {
-        (0, _) => "Nothing selected: Extract takes everything".to_string(),
-        (1, _) => selection_line(state),
-        (_, n) => format!("{} selected, {n} item{}", state.selection.set.len(), if n == 1 { "" } else { "s" }),
-    };
-    ui.add(egui::Label::new(egui::RichText::new(summary).weak()).wrap());
-    // Only the formats the items Extract would write can be saved as; with
-    // nothing selected, that is every item.
-    let targets: Vec<&slerp_core::contents::Item> = if picked.is_empty() {
-        state.contents.items().iter().collect()
-    } else {
-        picked.iter().filter_map(|&id| state.contents.item(id)).collect()
-    };
-    let choices = format_choices(&targets);
-    if !choices.contains(&state.format) {
-        state.format = Format::Auto;
-    }
-    if !choices.is_empty() {
-        ui.horizontal(|ui| {
-            ui.label("Save as:");
-            let items: Vec<(Format, String)> = choices.iter().map(|&f| (f, f.label().to_string())).collect();
-            widgets::Choice::new("contents-format", &mut state.format, items).width(190.0).show(ui);
-        });
-    }
-    let glb = targets.iter().any(|i| i.formats.contains(&Format::Glb));
-    let clips = targets.iter().any(|i| i.kind == ItemKind::Animation);
-    if glb {
-        ui.horizontal_wrapped(|ui| {
-            ui.add(widgets::CheckBox::new(&mut state.centre, "Centre"))
-                .on_hover_text("Move what is saved to the origin instead of keeping its place in the scene");
-            if clips {
-                ui.add(widgets::CheckBox::new(&mut state.skeleton_only, "Clips without meshes"))
-                    .on_hover_text("Save an animation with its skeleton alone, not the meshes it moves");
+    // 4. Below the tree: what is selected, the format, the buttons and the
+    //    item's facts, in one area that scrolls only when the window is too
+    //    short for them all.  Its full height sets the tree's room next
+    //    frame; a change asks for that frame.
+    let below_room = (room - tree_height - ui.spacing().item_spacing.y).max(0.0);
+    let below = egui::ScrollArea::vertical()
+        .id_salt("contents-below")
+        .max_height(below_room)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            // 4. What is selected, the format, and the buttons.
+            ui.add_space(4.0);
+            let picked = state.selected_items();
+            let summary = match (state.selection.set.len(), picked.len()) {
+                (0, _) => "Nothing selected: Extract takes everything".to_string(),
+                (1, _) => selection_line(state),
+                (_, n) => format!("{} selected, {n} item{}", state.selection.set.len(), if n == 1 { "" } else { "s" }),
+            };
+            ui.add(egui::Label::new(egui::RichText::new(summary).weak()).wrap());
+            // Only the formats the items Extract would write can be saved as; with
+            // nothing selected, that is every item.
+            let targets: Vec<&slerp_core::contents::Item> = if picked.is_empty() {
+                state.contents.items().iter().collect()
+            } else {
+                picked.iter().filter_map(|&id| state.contents.item(id)).collect()
+            };
+            let choices = format_choices(&targets);
+            if !choices.contains(&state.format) {
+                state.format = Format::Auto;
             }
-        });
-    }
-    // How GLB files hold their pictures, and KTX2's codec wherever KTX2
-    // is written: KTX2 files, or a GLB's pictures.
-    let glb_written = glb && matches!(state.format, Format::Auto | Format::Glb);
-    if glb_written {
-        ui.horizontal(|ui| {
-            ui.label("GLB pictures:");
-            let items =
-                [GlbPictures::AsStored, GlbPictures::Png, GlbPictures::Ktx2].map(|p| (p, p.label().to_string()));
-            widgets::Choice::new("contents-glb-pictures", &mut state.glb_pictures, items)
-                .width(120.0)
-                .show(ui)
-                .on_hover_text("KTX2 pictures load on the GPU without being decompressed; PNG opens everywhere");
-        });
-    }
-    if state.format == Format::Ktx2 || (glb_written && state.glb_pictures == GlbPictures::Ktx2) {
-        ui.horizontal(|ui| {
-            ui.label("KTX2:");
-            let items = [
-                (Ktx2Codec::Uastc, "UASTC, better quality".to_string()),
-                (Ktx2Codec::Etc1s, "ETC1S, smaller".to_string()),
-            ];
-            widgets::Choice::new("contents-ktx2", &mut state.ktx2, items).width(170.0).show(ui);
-        });
-    }
-    ui.horizontal_wrapped(|ui| {
-        let busy = state.working.is_some();
-        let label = if state.selection.set.is_empty() { "Extract All…" } else { "Extract…" };
-        if ui
-            .add_enabled(!busy, egui::Button::new(label))
-            .on_hover_text("Choose a folder to write the files to")
-            .clicked()
-        {
-            asked.push(Do::Extract);
-        }
-        if ui
-            .add_enabled(!busy && !state.selection.set.is_empty(), egui::Button::new("Copy"))
-            .on_hover_text(crate::keys("Copy the selection as files (Ctrl+C), then paste in a file manager"))
-            .clicked()
-        {
-            asked.push(Do::Copy);
-        }
-        let archive = state.contents.archive().filter(|_| state.contents.kind().is_none());
-        if let Some(editor) = archive.and_then(|a| Editor::for_archive(a.kind()))
-            && programs().contains_key(&editor)
-            && ui
-                .button(format!("Open in {}", editor.name()))
-                .on_hover_text("Edit the archive in another program")
-                .clicked()
-        {
-            asked.push(Do::OpenIn(editor));
-        }
-    });
-    if tree_focused {
-        ui.label(egui::RichText::new(crate::keys("Arrows move, Space or Enter shows, Ctrl+C copies")).weak().small());
-    }
-
-    // 5. Facts about the entry shown.  In a window too short for them
-    //    they are cut off at the bottom; the section folds away.
-    if !state.facts.is_empty() {
-        let title = if state.pieces() { "Item" } else { "Entry" };
-        crate::sections::section(ui, "Entry", title, true, |ui| {
-            egui::Grid::new("entry-facts").num_columns(2).spacing([8.0, 3.0]).show(ui, |ui| {
-                for (k, val) in state.facts.iter().filter(|(k, _)| k != "Item") {
-                    ui.label(egui::RichText::new(k).weak());
-                    ui.add(egui::Label::new(val).wrap());
-                    ui.end_row();
+            if !choices.is_empty() {
+                ui.horizontal(|ui| {
+                    ui.label("Save as:");
+                    let items: Vec<(Format, String)> = choices.iter().map(|&f| (f, f.label().to_string())).collect();
+                    widgets::Choice::new("contents-format", &mut state.format, items).width(190.0).show(ui);
+                });
+            }
+            let glb = targets.iter().any(|i| i.formats.contains(&Format::Glb));
+            let clips = targets.iter().any(|i| i.kind == ItemKind::Animation);
+            if glb {
+                ui.horizontal_wrapped(|ui| {
+                    ui.add(widgets::CheckBox::new(&mut state.centre, "Centre"))
+                        .on_hover_text("Move what is saved to the origin instead of keeping its place in the scene");
+                    if clips {
+                        ui.add(widgets::CheckBox::new(&mut state.skeleton_only, "Clips without meshes"))
+                            .on_hover_text("Save an animation with its skeleton alone, not the meshes it moves");
+                    }
+                });
+            }
+            // How GLB files hold their pictures, and KTX2's codec wherever KTX2
+            // is written: KTX2 files, or a GLB's pictures.
+            let glb_written = glb && matches!(state.format, Format::Auto | Format::Glb);
+            if glb_written {
+                ui.horizontal(|ui| {
+                    ui.label("GLB pictures:");
+                    let items = [GlbPictures::AsStored, GlbPictures::Png, GlbPictures::Ktx2]
+                        .map(|p| (p, p.label().to_string()));
+                    widgets::Choice::new("contents-glb-pictures", &mut state.glb_pictures, items)
+                        .width(120.0)
+                        .show(ui)
+                        .on_hover_text(
+                            "KTX2 pictures load on the GPU without being decompressed; PNG opens everywhere",
+                        );
+                });
+            }
+            if state.format == Format::Ktx2 || (glb_written && state.glb_pictures == GlbPictures::Ktx2) {
+                ui.horizontal(|ui| {
+                    ui.label("KTX2:");
+                    let items = [
+                        (Ktx2Codec::Uastc, "UASTC, better quality".to_string()),
+                        (Ktx2Codec::Etc1s, "ETC1S, smaller".to_string()),
+                    ];
+                    widgets::Choice::new("contents-ktx2", &mut state.ktx2, items).width(170.0).show(ui);
+                });
+            }
+            ui.horizontal_wrapped(|ui| {
+                let busy = state.working.is_some();
+                let label = if state.selection.set.is_empty() { "Extract All…" } else { "Extract…" };
+                if ui
+                    .add_enabled(!busy, egui::Button::new(label))
+                    .on_hover_text("Choose a folder to write the files to")
+                    .clicked()
+                {
+                    asked.push(Do::Extract);
+                }
+                if ui
+                    .add_enabled(!busy && !state.selection.set.is_empty(), egui::Button::new("Copy"))
+                    .on_hover_text(crate::keys("Copy the selection as files (Ctrl+C), then paste in a file manager"))
+                    .clicked()
+                {
+                    asked.push(Do::Copy);
+                }
+                let archive = state.contents.archive().filter(|_| state.contents.kind().is_none());
+                if let Some(editor) = archive.and_then(|a| Editor::for_archive(a.kind()))
+                    && programs().contains_key(&editor)
+                    && ui
+                        .button(format!("Open in {}", editor.name()))
+                        .on_hover_text("Edit the archive in another program")
+                        .clicked()
+                {
+                    asked.push(Do::OpenIn(editor));
                 }
             });
+            if tree_focused {
+                ui.label(
+                    egui::RichText::new(crate::keys("Arrows move, Space or Enter shows, Ctrl+C copies")).weak().small(),
+                );
+            }
+
+            // 5. Facts about the entry shown, and a material's pictures, which
+            //    stand for its maps' names.  In a window too short
+            //    for them they are cut off at the bottom; the section folds away.
+            let material = state
+                .shown
+                .as_ref()
+                .and_then(|k| state.contents.find_key(k))
+                .and_then(|id| state.contents.item(id))
+                .and_then(|it| match it.source {
+                    Source::Piece(Piece::Material(m)) => Some(m),
+                    // A material file's ball wears its one material.
+                    Source::Piece(Piece::MaterialBall) => Some(0),
+                    _ => None,
+                });
+            let material_view = material.and(v.doc.as_ref().filter(|d| state.is_own(d)).and_then(|d| d.scene()));
+            if !state.facts.is_empty() {
+                let title = if state.pieces() { "Item" } else { "Entry" };
+                let thumbs = &mut v.ui.thumbs;
+                crate::sections::section(ui, "Entry", title, true, |ui| {
+                    egui::Grid::new("entry-facts").num_columns(2).spacing([8.0, 3.0]).show(ui, |ui| {
+                        let pictured = |k: &str| material_view.is_some() && (k.ends_with(" map") || k == "Lightmap");
+                        for (k, val) in state.facts.iter().filter(|(k, _)| k != "Item" && !pictured(k)) {
+                            ui.label(egui::RichText::new(k).weak());
+                            ui.add(egui::Label::new(val).wrap());
+                            ui.end_row();
+                        }
+                    });
+                    if let (Some(m), Some(view)) = (material, material_view) {
+                        details::material_pictures(ui, view, m, thumbs);
+                    }
+                });
+            }
         });
-    }
-    // The tree's room next frame; a change of size asks for that frame.
-    let below = ui.min_rect().bottom() - below_top;
-    if (below - state.below_tree).abs() > 0.5 {
-        state.below_tree = below;
+    let wanted = below.content_size.y;
+    if (wanted - state.below_tree).abs() > 0.5 {
+        state.below_tree = wanted;
         ui.ctx().request_repaint();
     }
 
     for a in asked {
         v.actions.push(Action::Contents(a));
     }
+    for (node, on) in checks {
+        set_shown(v, node, on);
+    }
     if let Some(node) = shown {
         show_node(v, node);
     }
+}
+
+/// Shows or hides scene node `node` for its check box.  What showing a
+/// piece alone hid comes back first, so the box changes that node alone.
+fn set_shown(v: &mut Viewer, node: usize, on: bool) {
+    if !unpark(v) {
+        return;
+    }
+    let Viewer { doc, gfx, contents, .. } = v;
+    let (Some(state), Some(view)) = (contents.as_mut(), doc.as_mut().and_then(|d| d.scene_mut())) else { return };
+    show_all(state, view, gfx);
+    view.set_visible(node, on);
+}
+
+/// Which scene nodes hold a mesh at or beneath them.
+fn holds_mesh(scene: &slerp_scene::Scene) -> Vec<bool> {
+    let n = scene.nodes.len();
+    let parents = scene.parents();
+    let mut order: Vec<usize> = Vec::with_capacity(n);
+    let mut stack: Vec<usize> = scene.roots.clone();
+    let mut seen = vec![false; n];
+    while let Some(i) = stack.pop() {
+        if i < n && !std::mem::replace(&mut seen[i], true) {
+            order.push(i);
+            stack.extend(scene.nodes[i].children.iter().copied());
+        }
+    }
+    // Leaves first, each passing what it holds to its parent.
+    let mut holds = vec![false; n];
+    for &i in order.iter().rev() {
+        holds[i] |= scene.nodes[i].mesh.is_some();
+        if holds[i]
+            && let Some(p) = parents[i]
+        {
+            holds[p] = true;
+        }
+    }
+    holds
 }
 
 /// The formats worth offering for `items`: "Converted (automatic)" and
@@ -2278,7 +2430,7 @@ mod tests {
     #[test]
     fn rows_say_what_to_draw() {
         let state = closed(wad());
-        let row = |path: &str| row_of(&state, node(&state, path), false);
+        let row = |path: &str| row_of(&state, node(&state, path), false, None);
         let r = row("PLAYPAL");
         assert_eq!(
             (r.label.as_str(), r.kind.as_str(), r.detail.as_str(), r.size.as_str(), r.folder),
@@ -2367,6 +2519,39 @@ mod tests {
     }
 
     #[test]
+    fn joints_and_empty_nodes_are_left_out_until_asked_for() {
+        let mut s = scene();
+        // An empty anchor under the lamp, and a joint chain beside the root.
+        s.nodes[3].children = vec![4];
+        s.nodes.push(slerp_scene::Node::new("anchor"));
+        s.nodes.push(slerp_scene::Node { children: vec![6], ..slerp_scene::Node::new("hips") });
+        s.nodes.push(slerp_scene::Node::new("spine"));
+        s.roots.push(5);
+        let asset = slerp_scene::Asset::Scene(s.clone());
+        let c = Contents::of_loaded(slerp_core::Kind::Gltf, Path::new("/nonexistent/x.glb"), &asset, &[], None);
+        let mut state = State::new(Arc::new(c.unwrap()), "/nonexistent/x.glb".into());
+        let folders: Vec<String> =
+            state.tree.nodes.iter().filter(|n| !n.children.is_empty()).map(|n| n.path.clone()).collect();
+        state.open.extend(folders);
+        state.refresh_rows();
+        let listed = |state: &State| names(state).iter().map(|n| n.trim().to_string()).collect::<Vec<_>>();
+        assert!(listed(&state).contains(&"anchor".to_string()), "nothing is hidden before the scene is known");
+        state.find_bare(&s);
+        let shown = listed(&state);
+        assert!(["anchor", "hips", "spine"].iter().all(|n| !shown.contains(&n.to_string())), "{shown:#?}");
+        assert!(["root", "body", "hat", "lamp"].iter().all(|n| shown.contains(&n.to_string())), "{shown:#?}");
+        state.show_bare = true;
+        state.refresh_rows();
+        assert!(listed(&state).contains(&"spine".to_string()));
+        // Node rows carry the view's visibility as a check box.
+        let visible: Vec<bool> = s.nodes.iter().map(|n| n.visible).collect();
+        let hat = row_of(&state, node(&state, "Nodes/root/body/hat"), false, Some(&visible));
+        assert_eq!(hat.check, Some(false));
+        let mesh = row_of(&state, node(&state, "Meshes/lamp"), false, Some(&visible));
+        assert_eq!(mesh.check, None);
+    }
+
+    #[test]
     fn showing_a_node_alone_keeps_its_parents_and_the_files_own_hiding() {
         let s = scene();
         let before: Vec<bool> = s.nodes.iter().map(|n| n.visible).collect();
@@ -2392,10 +2577,13 @@ mod tests {
         // Pieces show in the file itself; a texture would be a preview.
         let id = state.tree.nodes[body].item.unwrap();
         assert_eq!(state.contents.show(id), Show::Nodes { nodes: vec![1], subtree: true });
-        let facts = piece_facts(&state.contents, id);
+        let facts = piece_facts(&state.contents, id, None);
         assert!(facts.iter().any(|(k, v)| k == "Saves as" && v.starts_with("GLB model, OBJ model")), "{facts:?}");
+        // With the scene, a node says where it is.
+        let facts = piece_facts(&state.contents, id, Some(&scene()));
+        assert!(facts.iter().any(|(k, _)| k == "Position"), "{facts:?}");
         // The rows give a mesh's size as its detail, not a byte count.
-        let r = row_of(&state, node(&state, "Meshes/lamp"), false);
+        let r = row_of(&state, node(&state, "Meshes/lamp"), false, None);
         assert_eq!((r.kind.as_str(), r.detail.as_str()), ("mesh", "1 triangle"));
     }
 

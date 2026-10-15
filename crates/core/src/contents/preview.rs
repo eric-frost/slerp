@@ -66,8 +66,13 @@ impl Contents {
     fn preview_piece(&self, id: ItemId, piece: &Piece, mut facts: Vec<(String, String)>) -> Result<Preview> {
         let item = self.item(id).ok_or(ContentsError::NoSuchItem)?;
         facts.push(("Type".into(), capitalised(item.kind.label())));
-        if !item.detail.is_empty() {
+        let details = self.details(id, None);
+        if details.is_empty() && !item.detail.is_empty() {
             facts.push(("About".into(), item.detail.clone()));
+        }
+        facts.extend(details);
+        if item.size > 0 {
+            facts.push(("Size in file".into(), super::details::bytes(item.size)));
         }
         if let Piece::Panorama { layer } = piece {
             // A smaller one than saving makes, which is all a window shows.

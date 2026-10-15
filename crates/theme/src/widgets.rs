@@ -27,9 +27,9 @@
 mod choice;
 mod keys;
 mod list;
-mod tree;
 #[cfg(test)]
 mod tests;
+mod tree;
 
 pub use choice::Choice;
 pub use keys::wheel_hook;
@@ -534,35 +534,9 @@ fn indicator(ui: &mut Ui, text: egui::WidgetText, checked: bool, radio: bool, ta
         // Helper::renderCheckBoxBackground: the button colour, darkened
         // by QColor::darker(110) while pressed, tinted with the highlight
         // when checked, and outlined in the separator colour or highlight.
-        let pressed = response.is_pointer_button_down_on();
-        let fill = if checked { p.checked_fill } else { p.button };
-        let fill = if pressed { darker(fill, 1.1) } else { fill };
-        let outline = Stroke::new(1.0, if checked { p.highlight } else { p.separator });
-        let radius = if radio {
-            CornerRadius::same(u8::MAX)
-        } else {
-            CornerRadius::same((p.metrics.frame_radius - 1.0).max(0.0) as u8)
-        };
         let painter = ui.painter();
-        painter.rect(box_rect, radius, fill, outline, egui::StrokeKind::Inside);
-        // Hovering adds an inner ring in the focus colour.
-        if response.hovered() {
-            painter.rect_stroke(box_rect.shrink(1.0), radius, Stroke::new(1.0, p.focus), egui::StrokeKind::Inside);
-        }
-        if checked && radio {
-            // Helper::renderRadioButton: a dot 6 px across in the text colour.
-            painter.circle_filled(box_rect.center(), box_rect.width() * 3.0 / 16.0, p.button_text);
-        } else if checked {
-            // The tick of Helper::renderCheckBox, scaled to the box.
-            let r = box_rect;
-            let s = r.width() / 16.0;
-            let pts = vec![
-                pos2(r.left() + 4.0 * s, r.center().y),
-                pos2(r.center().x - 1.0 * s, r.bottom() - 5.0 * s),
-                pos2(r.center().x + 4.5 * s, r.top() + 5.5 * s),
-            ];
-            painter.add(Shape::line(pts, Stroke::new(2.0, p.button_text)));
-        }
+        let (pressed, hovered) = (response.is_pointer_button_down_on(), response.hovered());
+        paint_indicator(painter, &p, box_rect, checked, radio, pressed, hovered);
         let text_pos = pos2(box_rect.right() + gap, rect.center().y - galley.size().y / 2.0);
         let text_rect = Rect::from_min_size(text_pos, galley.size());
         painter.galley(text_pos, galley, p.window_text);
@@ -573,6 +547,49 @@ fn indicator(ui: &mut Ui, text: egui::WidgetText, checked: bool, radio: bool, ta
         }
     }
     response
+}
+
+/// Draws a check box (or, with `radio`, a radio button) in `box_rect`, as
+/// Breeze does.
+pub(crate) fn paint_indicator(
+    painter: &egui::Painter,
+    p: &crate::style::Palette,
+    box_rect: Rect,
+    checked: bool,
+    radio: bool,
+    pressed: bool,
+    hovered: bool,
+) {
+    // Helper::renderCheckBoxBackground: the button colour, darkened by
+    // QColor::darker(110) while pressed, tinted with the highlight when
+    // checked, and outlined in the separator colour or highlight.
+    let fill = if checked { p.checked_fill } else { p.button };
+    let fill = if pressed { darker(fill, 1.1) } else { fill };
+    let outline = Stroke::new(1.0, if checked { p.highlight } else { p.separator });
+    let radius = if radio {
+        CornerRadius::same(u8::MAX)
+    } else {
+        CornerRadius::same((p.metrics.frame_radius - 1.0).max(0.0) as u8)
+    };
+    painter.rect(box_rect, radius, fill, outline, egui::StrokeKind::Inside);
+    // Hovering adds an inner ring in the focus colour.
+    if hovered {
+        painter.rect_stroke(box_rect.shrink(1.0), radius, Stroke::new(1.0, p.focus), egui::StrokeKind::Inside);
+    }
+    if checked && radio {
+        // Helper::renderRadioButton: a dot 6 px across in the text colour.
+        painter.circle_filled(box_rect.center(), box_rect.width() * 3.0 / 16.0, p.button_text);
+    } else if checked {
+        // The tick of Helper::renderCheckBox, scaled to the box.
+        let r = box_rect;
+        let s = r.width() / 16.0;
+        let pts = vec![
+            pos2(r.left() + 4.0 * s, r.center().y),
+            pos2(r.center().x - 1.0 * s, r.bottom() - 5.0 * s),
+            pos2(r.center().x + 4.5 * s, r.top() + 5.5 * s),
+        ];
+        painter.add(Shape::line(pts, Stroke::new(2.0, p.button_text)));
+    }
 }
 
 fn darker(c: Color32, factor: f32) -> Color32 {

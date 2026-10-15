@@ -32,7 +32,6 @@ pub struct SceneView {
     /// Nodes that are joints of a skin, for the skeleton overlay.
     pub joints: Vec<usize>,
     pub lods: Option<Lods>,
-    pub selected_material: Option<usize>,
     /// Each node's visibility as the file had it, so a copied view state
     /// lists only the nodes the viewer hid.
     pub initial_visible: Vec<bool>,
@@ -157,7 +156,6 @@ impl SceneView {
             has_effects,
             joints,
             lods,
-            selected_material: None,
             initial_visible,
             dna: None,
             paths: None,

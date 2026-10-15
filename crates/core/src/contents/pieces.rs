@@ -393,12 +393,12 @@ impl Unique {
     }
 }
 
-fn count(n: usize, one: &str, many: &str) -> String {
+pub(super) fn count(n: usize, one: &str, many: &str) -> String {
     if n == 1 { format!("1 {one}") } else { format!("{} {many}", group_digits(n)) }
 }
 
 /// 12345 as "12,345".
-fn group_digits(n: usize) -> String {
+pub(super) fn group_digits(n: usize) -> String {
     let s = n.to_string();
     let mut out = String::with_capacity(s.len() + s.len() / 3);
     for (i, c) in s.chars().enumerate() {
@@ -699,7 +699,7 @@ pub(crate) fn material_slots(m: &slerp_scene::Material) -> Vec<(&'static str, us
 /// A texture's own name in its file (a glTF image's name or URI, an FBX
 /// texture's file name), as a file stem: "textures/Wood%20Floor.png" gives
 /// "Wood Floor".
-fn own_name(t: &Texture) -> Option<String> {
+pub(super) fn own_name(t: &Texture) -> Option<String> {
     let name = t.source.name.trim();
     let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let file = percent_decoded(file);
