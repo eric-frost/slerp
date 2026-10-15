@@ -36,6 +36,7 @@ pub(crate) struct FrameUniform {
     pub points: [f32; 4],
     pub proj: [f32; 4],
     pub transmission: [f32; 4],
+    pub backdrop: [f32; 4],
 }
 
 /// `Draw` in common.wgsl.

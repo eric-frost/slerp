@@ -1538,6 +1538,8 @@ impl Renderer {
             if ao && settings.ao_strength.is_finite() { settings.ao_strength.clamp(0.0, 8.0) } else { 0.0 };
         let fill_light = if settings.fill.is_finite() { settings.fill.clamp(0.0, 4.0) } else { 0.0 };
         let largest_mip = (32 - size.0.max(size.1).leading_zeros()).saturating_sub(1) as f32;
+        // Until an environment is built the studio is the one coming.
+        let studio = self.env.as_ref().is_none_or(|e| e.studio);
         let main = FrameUniform {
             view_proj: cols(view_proj),
             view: cols(view.view),
@@ -1565,6 +1567,7 @@ impl Renderer {
             points: [point_size, world_points, fill, samples as f32],
             proj: [view.proj.x_axis.x, view.proj.y_axis.y, 0.0, 0.0],
             transmission: [largest_mip, if transmission { 1.0 } else { 0.0 }, 0.0, 0.0],
+            backdrop: [if studio { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
         };
         let shadow = FrameUniform { view_proj: cols(light_view_proj), ..main };
         let contact = FrameUniform { view_proj: cols(contact_view_proj), ..main };

@@ -791,14 +791,22 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> ScreenOut {
     return o;
 }
 
-// The environment behind the scene, optionally blurred.
+// The built-in studio's walls behind the scene are drawn this much brighter
+// than they light it, so that without the light panels' glow the
+// background seen from the default camera stays as bright as before.
+const STUDIO_BACKDROP_GAIN: f32 = 4.0;
+
+// The environment behind the scene, optionally blurred; for the built-in
+// studio, its walls without the light panels, which are already soft.
 @fragment
 fn fs_background(in: ScreenOut) -> @location(0) vec4f {
     let far = frame.inv_view_proj * vec4f(in.ndc, 1.0, 1.0);
     let near = frame.inv_view_proj * vec4f(in.ndc, 0.0, 1.0);
     let dir = normalize(far.xyz / far.w - near.xyz / near.w);
     var c: vec3f;
-    if frame.tone.w <= 0.0 {
+    if frame.backdrop.x > 0.5 {
+        c = studio_walls(dir) * STUDIO_BACKDROP_GAIN;
+    } else if frame.tone.w <= 0.0 {
         c = textureSampleLevel(sharp_env, env_sampler, env_dir(dir), 0.0).rgb;
     } else {
         c = textureSampleLevel(radiance, env_sampler, env_dir(dir), frame.tone.w).rgb;

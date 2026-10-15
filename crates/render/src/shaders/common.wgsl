@@ -55,6 +55,9 @@ struct Frame {
     // log2 of the transmission texture's larger side, 1 when it holds this
     // frame's opaque scene, 0, 0.
     transmission: vec4f,
+    // 1 when the environment is the built-in studio, whose backdrop is its
+    // walls alone; 0, 0, 0.
+    backdrop: vec4f,
 }
 
 struct Draw {

@@ -60,14 +60,12 @@ fn softbox(d: vec3f, center: vec3f, half: vec2f, soft: f32) -> f32 {
     return 1.0 - smoothstep(1.0 - soft, 1.0 + soft, e);
 }
 
-// The default lighting: a photo studio with grey walls, a darker floor, a
-// large key softbox to the upper left of the default camera, a fill on the
-// right, a rim light behind and a strip overhead.  The key light's
-// direction must match `studio_key_light` in ibl.rs.
+// The default lighting: a photo studio with grey walls, a darker floor
+// (studio.wgsl), a large key softbox to the upper left of the default
+// camera, a fill on the right, a rim light behind and a strip overhead.  The
+// key light's direction must match `studio_key_light` in ibl.rs.
 fn studio(d: vec3f) -> vec3f {
-    let y = d.y;
-    var c = mix(vec3f(0.04, 0.04, 0.043), vec3f(0.155, 0.16, 0.175), smoothstep(-0.3, 0.3, y));
-    c += vec3f(0.04, 0.041, 0.043) * smoothstep(0.3, 1.0, y);
+    var c = studio_walls(d);
     c += vec3f(1.0, 0.97, 0.93) * 2.3 * softbox(d, vec3f(-0.24, 0.71, 0.66), vec2f(0.45, 0.32), 0.35);
     c += vec3f(0.9, 0.94, 1.0) * 1.2 * softbox(d, vec3f(0.951, 0.259, -0.168), vec2f(0.8, 0.5), 0.4);
     c += vec3f(1.0) * 2.3 * softbox(d, vec3f(-0.280, 0.574, -0.770), vec2f(0.7, 0.18), 0.35);

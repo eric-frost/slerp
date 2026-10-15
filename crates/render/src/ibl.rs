@@ -36,6 +36,9 @@ pub(crate) struct Environment {
     /// Towards the key light, in the environment's own frame.
     pub key_dir: Vec3,
     pub key_color: Vec3,
+    /// Built from [`Source::Studio`], whose backdrop leaves out its light
+    /// panels.
+    pub studio: bool,
 }
 
 /// Where an environment comes from.
@@ -191,6 +194,7 @@ impl Ibl {
             })
         };
         let dst0 = level_view(&src, 0);
+        let studio = matches!(source, Source::Studio);
         let (key_dir, key_color) = match source {
             Source::Studio => {
                 let p = Params { a: [src_size, 0, 0, 0], b: [0.0; 4] };
@@ -293,7 +297,7 @@ impl Ibl {
             ..Default::default()
         });
         let sharp_view = src_cube;
-        Environment { radiance_view, sharp_view, mip_count, sh, key_dir, key_color }
+        Environment { radiance_view, sharp_view, mip_count, sh, key_dir, key_color, studio }
     }
 }
 

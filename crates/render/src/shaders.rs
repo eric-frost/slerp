@@ -5,10 +5,12 @@ pub(crate) const SCENE: &str = concat!(
     include_str!("shaders/color.wgsl"),
     include_str!("shaders/common.wgsl"),
     include_str!("shaders/lighting.wgsl"),
+    include_str!("shaders/studio.wgsl"),
     include_str!("shaders/scene.wgsl"),
 );
 
-pub(crate) const IBL: &str = concat!(include_str!("shaders/color.wgsl"), include_str!("shaders/ibl.wgsl"));
+pub(crate) const IBL: &str =
+    concat!(include_str!("shaders/color.wgsl"), include_str!("shaders/studio.wgsl"), include_str!("shaders/ibl.wgsl"));
 
 pub(crate) const TEXVIEW: &str = concat!(include_str!("shaders/color.wgsl"), include_str!("shaders/texview.wgsl"));
 
