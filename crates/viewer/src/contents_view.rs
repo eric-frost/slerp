@@ -351,6 +351,9 @@ pub struct State {
     drag: Option<Vec<ItemId>>,
     /// The tree had the keyboard focus at the end of the last frame.
     tree_focused: bool,
+    /// The height of what is below the tree in the last frame, so the tree
+    /// can leave room for it and the panel never needs a scroll bar.
+    below_tree: f32,
     /// The file's own document, set aside while a preview of one of its
     /// pieces (a texture) or a card is shown, so it comes back at once.
     parked: Option<Document>,
@@ -412,6 +415,7 @@ impl State {
             working: None,
             drag: None,
             tree_focused: false,
+            below_tree: 0.0,
             parked: None,
             isolated: None,
             morph: None,
@@ -1769,9 +1773,11 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
     });
     state.set_filter(filter);
 
-    // 2. The tree takes most of the panel's height; the buttons and the
-    //    selection's summary follow it.
-    let tree_height = (ui.available_height() * 0.62).max(160.0);
+    // 2. The tree takes the panel's height but for what is below it (the
+    //    selection's summary, the buttons and the item's facts, measured in
+    //    the last frame), and never less than 40% of it.
+    let room = ui.available_height();
+    let tree_height = (room - state.below_tree - 4.0).max(room * 0.4).max(120.0);
     let rows = state.rows.len();
     let cursor_row = state.selection.cursor.and_then(|c| state.rows.iter().position(|&r| r == c));
     let scroll_to = state.scroll_to.take();
@@ -1862,6 +1868,7 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
     shown = shown.or(shown_node);
 
     // 4. What is selected, the format, and the buttons.
+    let below_top = ui.cursor().top();
     ui.add_space(4.0);
     let picked = state.selected_items();
     let summary = match (state.selection.set.len(), picked.len()) {
@@ -1932,7 +1939,8 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
         ui.label(egui::RichText::new(crate::keys("Arrows move, Space or Enter shows, Ctrl+C copies")).weak().small());
     }
 
-    // 5. Facts about the entry shown.
+    // 5. Facts about the entry shown.  In a window too short for them
+    //    they are cut off at the bottom; the section folds away.
     if !state.facts.is_empty() {
         let title = if state.pieces() { "Item" } else { "Entry" };
         crate::sections::section(ui, "Entry", title, true, |ui| {
@@ -1944,6 +1952,12 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
                 }
             });
         });
+    }
+    // The tree's room next frame; a change of size asks for that frame.
+    let below = ui.min_rect().bottom() - below_top;
+    if (below - state.below_tree).abs() > 0.5 {
+        state.below_tree = below;
+        ui.ctx().request_repaint();
     }
 
     for a in asked {

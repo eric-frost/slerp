@@ -393,11 +393,10 @@ impl Behavior<Pane> for Panes<'_> {
                         crate::panels::inspector_contents(self.v, ui);
                     });
                 }
-                // The tree has its own scrolling; what is below it (the
-                // buttons and the entry's facts) scrolls with the panel.
-                Pane::Contents => {
-                    scroll.show(ui, |ui| crate::app::contents_view::contents(self.v, ui));
-                }
+                // The tree scrolls on its own and leaves room for what is
+                // below it, so the panel itself doesn't scroll: two scroll
+                // bars side by side would be one too many.
+                Pane::Contents => crate::app::contents_view::contents(self.v, ui),
                 Pane::View => {}
             }
         });
