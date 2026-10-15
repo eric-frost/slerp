@@ -39,6 +39,7 @@ mod stl;
 mod threemf;
 mod vox;
 mod vrml;
+pub mod write;
 
 use slerp_scene::{Asset, Limits, LoadError};
 use std::path::Path;
