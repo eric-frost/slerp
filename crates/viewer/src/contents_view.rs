@@ -1870,21 +1870,34 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
         (_, n) => format!("{} selected, {n} item{}", state.selection.set.len(), if n == 1 { "" } else { "s" }),
     };
     ui.add(egui::Label::new(egui::RichText::new(summary).weak()).wrap());
-    ui.horizontal(|ui| {
-        ui.label("Save as:");
-        let items: Vec<(Format, String)> = Format::CHOICES
-            .iter()
-            .filter(|&&f| state.pieces() || !matches!(f, Format::Exr | Format::Glb))
-            .map(|&f| (f, f.label().to_string()))
-            .collect();
-        widgets::Choice::new("contents-format", &mut state.format, items).width(190.0).show(ui);
-    });
-    if state.contents.items().iter().any(|i| i.formats.contains(&Format::Glb)) {
+    // Only the formats the items Extract would write can be saved as; with
+    // nothing selected, that is every item.
+    let targets: Vec<&slerp_core::contents::Item> = if picked.is_empty() {
+        state.contents.items().iter().collect()
+    } else {
+        picked.iter().filter_map(|&id| state.contents.item(id)).collect()
+    };
+    let choices = format_choices(&targets);
+    if !choices.contains(&state.format) {
+        state.format = Format::Auto;
+    }
+    if !choices.is_empty() {
+        ui.horizontal(|ui| {
+            ui.label("Save as:");
+            let items: Vec<(Format, String)> = choices.iter().map(|&f| (f, f.label().to_string())).collect();
+            widgets::Choice::new("contents-format", &mut state.format, items).width(190.0).show(ui);
+        });
+    }
+    let glb = targets.iter().any(|i| i.formats.contains(&Format::Glb));
+    let clips = targets.iter().any(|i| i.kind == ItemKind::Animation);
+    if glb {
         ui.horizontal_wrapped(|ui| {
             ui.add(widgets::CheckBox::new(&mut state.centre, "Centre"))
-                .on_hover_text("Move a saved node or mesh to the origin instead of keeping its place in the scene");
-            ui.add(widgets::CheckBox::new(&mut state.skeleton_only, "Clips without meshes"))
-                .on_hover_text("Save an animation with its skeleton alone, not the meshes it moves");
+                .on_hover_text("Move what is saved to the origin instead of keeping its place in the scene");
+            if clips {
+                ui.add(widgets::CheckBox::new(&mut state.skeleton_only, "Clips without meshes"))
+                    .on_hover_text("Save an animation with its skeleton alone, not the meshes it moves");
+            }
         });
     }
     ui.horizontal_wrapped(|ui| {
@@ -1939,6 +1952,18 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
     if let Some(node) = shown {
         show_node(v, node);
     }
+}
+
+/// The formats worth offering for `items`: "Converted (automatic)" and
+/// each format at least one of them can be saved as.  A single format needs
+/// no choice, since the automatic one is that format, so it gives none.
+fn format_choices(items: &[&slerp_core::contents::Item]) -> Vec<Format> {
+    let offered: Vec<Format> = Format::CHOICES
+        .iter()
+        .copied()
+        .filter(|&f| f != Format::Auto && items.iter().any(|i| i.can_save() && i.formats.contains(&f)))
+        .collect();
+    if offered.len() < 2 { Vec::new() } else { std::iter::once(Format::Auto).chain(offered).collect() }
 }
 
 /// "1 item", "5 items".
