@@ -14,6 +14,10 @@ rayon.workspace = true
 # Huffman decoding still dominates large JPEGs, as it does in libjpeg-turbo.
 png = "0.18"
 jpeg-decoder = "0.3"
+# Writing JPEG: `image`'s own baseline encoder (the crate is already in the
+# tree for the theme).  The `jpeg-encoder` crate is faster but carries the
+# IJG licence.
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 # libwebp (BSD, built from the bundled source) for still WebP: about five
 # times faster than image-webp on lossy files and can decode straight to a
 # smaller size.  image-webp still reads animated files' first frame.
@@ -23,9 +27,10 @@ image-webp = "0.2"
 # transcoder (every codec, including UASTC HDR and XUASTC); its ASTC block
 # decoder (LDR and HDR) is used directly, so it is pinned.
 basisu = "=0.1.0"
-# The Basis Universal C++ transcoder, only for the codec `basisu` doesn't
-# read yet: XUBC7, new in Basis Universal 2.50.
-basisu_c_sys = { version = "0.9", default-features = false, features = ["std", "transcode_default"] }
+# The Basis Universal C++ library: its transcoder for the codec `basisu`
+# doesn't read yet (XUBC7, new in Basis Universal 2.50), and its encoder,
+# which writes KTX2 and the BC7 and BC6H blocks of saved DDS files.
+basisu_c_sys = { version = "0.9", default-features = false, features = ["std", "transcode_default", "encoder"] }
 bcdec_rs = "0.2"
 texture2ddecoder = "0.1.2"
 # KTX2 supercompression.  libzstd rather than ruzstd (which basisu uses

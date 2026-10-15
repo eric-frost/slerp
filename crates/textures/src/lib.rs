@@ -39,6 +39,7 @@ mod bayer;
 mod blocks;
 mod color;
 mod dds;
+pub mod encode;
 mod film;
 mod fits;
 mod formats;

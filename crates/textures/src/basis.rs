@@ -324,14 +324,25 @@ impl Drop for CTranscoder {
     }
 }
 
+/// Fills the global tables of Basis Universal's C++ library, its
+/// transcoder's and its encoder's, once for both: the XUBC7 reader and the
+/// encoders (`crate::encode`) call this, so the two never fill the same
+/// tables at the same moment.
+pub(crate) fn init_c_library() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    // SAFETY: both take no arguments and only fill tables.
+    INIT.call_once(|| unsafe {
+        basisu_c_sys::transcoder::bt_init();
+        basisu_c_sys::encoder::bu_init();
+    });
+}
+
 /// Decodes XUBC7, whose codec is built on BC7: with `keep`, the BC7 blocks
 /// themselves are the result.
 fn decode_xubc7(bytes: &[u8], layout: Layout, opts: &DecodeOptions, keep: bool) -> Result<Texture, TextureError> {
     use basisu_c_sys::common::TF_BC7_RGBA;
     use basisu_c_sys::transcoder as bt;
-    static INIT: std::sync::Once = std::sync::Once::new();
-    // SAFETY: initialises the transcoder's global tables, once.
-    INIT.call_once(|| unsafe { bt::bt_init() });
+    init_c_library();
     let len = u32::try_from(bytes.len()).map_err(|_| crate::util::too_large("XUBC7 file over 4 GiB"))?;
     // SAFETY: the transcoder reads `len` bytes from the pointer while the
     // handle is open; `bytes` outlives the handle, which is dropped below.
