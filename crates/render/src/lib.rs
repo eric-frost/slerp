@@ -133,7 +133,12 @@
 //!
 //! Antialiasing is multisampling, 4 samples per pixel unless
 //! [`RenderSettings::samples`] asks otherwise (the viewer offers off, 4
-//! and 8).
+//! and 8).  Alpha-masked surfaces (leaves, fences, hair cards) would still
+//! end in hard steps, since a fragment shader runs once per pixel and its
+//! alpha test keeps or drops the whole pixel; instead the shader sharpens
+//! alpha into a ramp one pixel wide at the cutoff and covers as many of
+//! the pixel's samples as the ramp gives (`fs_main`), so their edges come
+//! out as smooth as a triangle's.
 //!
 //! Vertex data is pulled from storage buffers rather than bound as vertex
 //! buffers, and skinning reads joint matrices from a storage buffer, so

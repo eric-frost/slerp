@@ -307,8 +307,31 @@ fn panorama(in: VOut) -> vec3f {
     return textureSampleGrad(t_base, s_base, uv, ddx, ddy).rgb * material.base_color.rgb;
 }
 
+// A colour and the samples of the pixel it covers.
+struct Covered {
+    @location(0) color: vec4f,
+    @builtin(sample_mask) mask: u32,
+}
+
+// A mask of the first `cover` (a fraction) of the pixel's samples, of as
+// many as the frame is drawn with (`frame.points.w`).
+fn coverage_mask(cover: f32) -> u32 {
+    let n = u32(round(clamp(cover, 0.0, 1.0) * max(frame.points.w, 1.0)));
+    return select((1u << n) - 1u, 0xffffffffu, n >= 32u);
+}
+
+// Lit and unlit surfaces.  They cover every sample of their pixels but at
+// the edges of alpha-masked ones (see step 3 of `surface`).
 @fragment
-fn fs_main(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+fn fs_main(in: VOut, @builtin(front_facing) front: bool) -> Covered {
+    var cover = 1.0;
+    let color = surface(in, front, &cover);
+    return Covered(color, coverage_mask(cover));
+}
+
+// A surface's colour; alpha-masked surfaces also set the fraction of the
+// pixel they cover.
+fn surface(in: VOut, front: bool, cover: ptr<function, f32>) -> vec4f {
     // 1. UVs, with Quake's liquid turbulence.
     var uv0 = in.uv0;
     if material.flags.z == 1u {
@@ -338,13 +361,27 @@ fn fs_main(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         panorama_color = panorama(in);
     }
 
-    // 3. Base colour and alpha.
+    // 3. Base colour and alpha.  An alpha-masked surface ends where its
+    //    alpha falls below the cutoff.  With one sample per pixel that
+    //    keeps or drops whole pixels, which leaves stairs along the edge.
+    //    With several, alpha's change across the pixel sharpens it into a
+    //    ramp one pixel wide centred on the cutoff, and the surface covers
+    //    as much of the pixel as the ramp gives, so the edge comes out as
+    //    smooth as a triangle's (Ben Golus's "sharpened alpha to
+    //    coverage", through the sample mask so the colour stays opaque).
     var base = material.base_color * in.color * tex_base;
+    let alpha_step = max(fwidth(base.a), 1e-4);
     let alpha_mode = material.flags.x;
     if alpha_mode == 1u {
-        if base.a < material.extra.x {
+        let cutoff = material.extra.x;
+        var c = select(0.0, 1.0, base.a >= cutoff);
+        if frame.points.w > 1.0 {
+            c = clamp((base.a - cutoff) / alpha_step + 0.5, 0.0, 1.0);
+        }
+        if coverage_mask(c) == 0u {
             discard;
         }
+        *cover = c;
         base.a = 1.0;
     } else if alpha_mode == 0u {
         base.a = 1.0;
@@ -648,11 +685,6 @@ fn vs_points(@builtin(vertex_index) vi: u32, @builtin(instance_index) inst: u32)
     return o;
 }
 
-struct PointOut {
-    @location(0) color: vec4f,
-    @builtin(sample_mask) mask: u32,
-}
-
 // A round dot with a rim a pixel wide.  The rim's coverage picks how many
 // of the pixel's samples the dot takes, so dots stay opaque (no sorting)
 // and still get soft edges; with one sample the dot simply ends there.
@@ -661,14 +693,13 @@ struct PointOut {
 // Both take ambient occlusion, which gives a plain cloud its depth (the
 // pre-pass keeps it off coloured ones).
 @fragment
-fn fs_points(in: VOut) -> PointOut {
+fn fs_points(in: VOut) -> Covered {
     let r = length(in.bary.xy);
     let w = max(fwidth(r), 1e-4);
     let cover = clamp((1.0 - r) / w + 0.5, 0.0, 1.0);
     let tex = textureSample(t_base, s_base, slot_uv(SLOT_BASE, in.uv0, in.uv1));
-    let samples = max(frame.points.w, 1.0);
-    var out: PointOut;
-    out.mask = (1u << u32(round(cover * samples))) - 1u;
+    var out: Covered;
+    out.mask = coverage_mask(cover);
     let base = material.base_color * in.color * tex;
     var color = base.rgb;
     if material.flags.y == 0u {

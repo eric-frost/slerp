@@ -730,6 +730,59 @@ fn transmission_shows_what_is_behind() {
 /// Points draw as round dots: about a disc's worth of pixels, a quarter
 /// of them more with twice the size.  On screen they keep their size as
 /// the camera comes closer; sized in the world they grow.
+/// Multisampling smooths the edges of triangles and of alpha-masked
+/// surfaces alike.  With one sample each pixel is either the surface or the
+/// background; with 4 the edge pixels mix the two in up to three steps, and
+/// with 8 in finer ones.
+#[test]
+fn antialiasing_smooths_edges() {
+    use std::collections::BTreeSet;
+    let Some(mut ctx) = ctx() else { return };
+    let Ctx { gpu, renderer } = &mut *ctx;
+    let gs = renderer.prepare(gpu, &scenes::edges());
+    let view = front(&gs);
+    let size = 256;
+    // The green values between the background's and the surface's, in the
+    // left half (the masked discs) and the right (the turned quad).
+    let mut mixes = |samples: u32| {
+        let settings = RenderSettings {
+            background: Background::Color([0.0, 0.0, 0.0, 1.0]),
+            shadows: false,
+            ground_shadow: false,
+            ao: false,
+            samples,
+            ..RenderSettings::thumbnail()
+        };
+        let img = renderer.render_image(gpu, &gs, &view, &settings, size, size);
+        let half = |left: bool| {
+            let greens: Vec<u8> = img
+                .pixels
+                .chunks_exact(4)
+                .enumerate()
+                .filter(|(i, _)| ((*i as u32 % size) < size / 2) == left)
+                .map(|(_, p)| p[1])
+                .collect();
+            let full = *greens.iter().max().unwrap();
+            assert!(full > 100, "the surface is drawn ({samples} samples)");
+            greens.into_iter().filter(|&g| g > 2 && g < full - 2).collect::<BTreeSet<u8>>()
+        };
+        [half(true), half(false)]
+    };
+    for (name, mixed) in ["masked", "plain"].iter().zip(mixes(1)) {
+        assert!(mixed.is_empty(), "{name} edges without antialiasing mix {mixed:?}");
+    }
+    let four = mixes(4);
+    for (name, mixed) in ["masked", "plain"].iter().zip(&four) {
+        assert!((2..=3).contains(&mixed.len()), "{name} edges at 4 samples mix {mixed:?}");
+    }
+    // lavapipe offers 8 samples in recent Mesa; older ones stop at 4.
+    if gpu.samples_up_to(wgpu::TextureFormat::Rgba8UnormSrgb, 8) == 8 {
+        for (name, mixed) in ["masked", "plain"].iter().zip(mixes(8)) {
+            assert!(mixed.len() > 3, "{name} edges at 8 samples mix {mixed:?}");
+        }
+    }
+}
+
 #[test]
 fn points_are_round_dots() {
     use slerp_scene::{Material, Mesh, Primitive, Topology};

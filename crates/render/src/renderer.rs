@@ -95,8 +95,9 @@ pub struct RenderSettings {
     /// shadow plus the key light's shadow there.  Levels never get one,
     /// since they have their own floors.
     pub ground_shadow: bool,
-    /// Samples per pixel, which smooth the edges of surfaces, lines and
-    /// points: 1 is no antialiasing.  The renderer takes the most the GPU offers up to
+    /// Samples per pixel, which smooth the edges of surfaces, lines,
+    /// points and alpha-masked materials (leaves, fences): 1 is no
+    /// antialiasing.  The renderer takes the most the GPU offers up to
     /// this (`Gpu::samples_up_to`).
     pub samples: u32,
     pub overlays: Overlays,

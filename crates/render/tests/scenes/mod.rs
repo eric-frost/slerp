@@ -313,6 +313,39 @@ pub fn alpha() -> Scene {
 /// depends on the viewing direction (spherical-harmonic band 1), green
 /// seen from +X and magenta from -X.  Its two stray splats, far off,
 /// mustn't shrink the framing.
+/// Edges to antialias, unlit, so a pixel's colour says only how much of
+/// it the surface covers: on the left a quad of alpha-masked discs, whose
+/// texture is one colour throughout, and on the right a plain quad turned
+/// 20 degrees, whose edges cross the pixels at a slant.
+pub fn edges() -> Scene {
+    let mut scene = Scene::default();
+    let mut discs = Vec::new();
+    for y in 0..64u32 {
+        for x in 0..64u32 {
+            let d = Vec2::new((x % 32) as f32 - 15.5, (y % 32) as f32 - 15.5).length();
+            discs.extend_from_slice(&[40, 160, 60, if d < 12.0 { 255 } else { 0 }]);
+        }
+    }
+    scene.textures.push(Arc::new(Texture::from_rgba8(64, 64, discs, ColorSpace::Srgb)));
+    let mut quad = Shape::Plane.primitive(1);
+    for p in &mut quad.positions {
+        *p = Vec3::new(p.x, -p.z, 0.0);
+    }
+    quad.normals.iter_mut().for_each(|n| *n = Vec3::Z);
+    quad.tangents.clear();
+    let mut masked = Material { alpha_mode: AlphaMode::Mask(0.5), unlit: true, double_sided: true, ..Default::default() };
+    masked.base_color_texture = Some(TexRef::new(0));
+    node_with(&mut scene, quad.clone(), masked, at(-0.6, 0.0, 0.0));
+    let plain = Material { unlit: true, double_sided: true, ..Default::default() };
+    let turned = Transform {
+        translation: Vec3::new(0.6, 0.0, 0.0),
+        rotation: Quat::from_rotation_z(20f32.to_radians()),
+        scale: Vec3::splat(0.7),
+    };
+    node_with(&mut scene, quad, plain, turned);
+    scene
+}
+
 pub fn splats() -> Scene {
     let mut s = Splats { sh_degree: 1, ..Default::default() };
     let half = |v: f32| {
