@@ -1,21 +1,19 @@
 # Slerp
 
-Slerp makes file-manager thumbnails for 3D models, game files, GPU textures and other graphics files that desktops usually show as generic icons, and opens them in a viewer.  It runs on Linux, Windows 11 and macOS.
+Slerp is a viewer for 2D and 3D graphics files that supports most of about 200 formats: [docs/formats.md](docs/formats.md), including game, film, medical, scientific, and engineering files.  It runs on Windows, Linux, and Mac and can optionally install file manager thumbnails in their file managers.
 
-It is a young project with one developer, and 0.1.0 is its first release.  It reads about 200 formats, but for many of them only part of what the format can hold; [docs/format-details.md](docs/format-details.md) says what each reader leaves out.  Most of the testing so far has been on one Linux laptop with KDE, a Windows 11 virtual machine and one Mac, so expect files it gets wrong.  Bug reports are welcome, most of all with a file that you're free to share.
-
-Slerp is vibe coded.  Its developer, Eric, described what he wanted, and AI coding agents wrote all of the code, the tests included; he never looked at the code himself.
+Slerp is vibe coded.  I just told the AI what I wanted it to do and it wrote all of the code, the tests included.  Bug reports are welcome, most of all with a file that you're free to share.
 
 ![Thumbnails Slerp made of a folder of models, splats, textures, a material, levels, ANSI art, a sprite sheet, a lookup table and a GPS track](docs/images/thumbnails.webp)
 
 ## What it does
 
-- **Thumbnails.**  On Linux through the freedesktop thumbnailer standard, which Dolphin, GNOME Files, Nemo, Caja, Thunar and PCManFM-Qt read; on Windows in Explorer; on macOS in Finder through Quick Look.  A helper process keeps the GPU loaded between files, so a folder of models doesn't pay for starting the GPU once per file.
+- **Thumbnails.**  On Linux through the freedesktop thumbnailer standard, which Dolphin, GNOME Files, Nemo, Caja, Thunar and PCManFM-Qt read; on Windows in Explorer; on MacOS in Finder through Quick Look.  A helper process keeps the GPU loaded between files, so a folder of models doesn't pay for starting the GPU once per file.
 - **A viewer.**  It orbits around models, walks through game levels in first person, plays animations, shows a texture's mip levels and cube faces, and slices through medical volumes.  The arrow keys step through the other files in the folder, as in a picture viewer.
 - **The pieces inside a file.**  The Contents panel lists what a file holds (nodes, meshes, materials, textures, clips, layers, archive entries), shows any one of them on its own, and saves or drags it out as an ordinary file.
-- **Saving as glTF.**  What the viewer shows in 3D can be saved as a GLB file, from the viewer or the command line.
+- **Converting.**  What Slerp opens it can also save in other formats, from the viewer or the command line: 3D scenes, models and the pieces inside them as GLB, OBJ, STL or PLY, and pictures and GPU textures as PNG, JPEG, WebP, OpenEXR, Radiance HDR, KTX2 or DDS.  Sounds and music in game archives come out as WAV and MIDI.
 - **Reading files from anywhere.**  The readers check sizes and offsets, the parsers are fuzz-tested, and the riskier C decoders and the document renderers run in child processes with time and memory limits.  That lowers the risk of a bad file without ruling it out.  Slerp never goes online.
-- **The desktop's look.**  The viewer takes its colours, fonts and icons from KDE, GNOME, Windows or macOS.
+- **Native Desktop look.**  The viewer takes its colours, fonts and icons from KDE, GNOME, Windows or macOS.
 
 | | |
 |---|---|
