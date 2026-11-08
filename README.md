@@ -26,23 +26,24 @@ Slerp is vibe coded.  I just told the AI what I wanted it to do and it wrote all
 
 | Kind | Formats |
 |---|---|
-| 3D models | glTF and GLB (meshopt, Draco, quantized and Basis-textured files too), VRM, FBX, OBJ, STL, PLY, COLLADA, USD and USDZ (skinned and animated characters, blend shapes, point instancers), 3MF, 3DS, DirectX `.x`, VRML and X3D, OFF, Draco, MagicaVoxel, Blockbench |
-| Applications' scenes | Blender `.blend`, SketchUp, Maya `.ma` and `.mb`, 3ds Max, Rhino `.3dm`, Godot and Unity scenes |
-| Games | Quake, Half-Life and Source models and maps, Quake II and III models, Doom WADs and GZDoom's PK3 and PK7, level editors' `.map` and `.vmf` sources, MD5, IQM and IQE, SMD, Unreal PSK and PSA, MikuMikuDance PMX, PMD and VMD, Minecraft schematics, Roblox places and models, Unreal `.uasset` thumbnails, and the archives PAK, PK4, PCK, VPK, GRP and `.unitypackage` |
-| Characters | MetaHuman `.dna` files, with live RigLogic face controls |
-| Point clouds and splats | LAS and LAZ, E57, PCD, PTS, PTX; Gaussian splats as 3DGS PLY, `.splat`, SPZ and SOG |
-| Textures | KTX2 (with Basis Universal and zstd), KTX, DDS (BC1 to BC7, and video formats such as YUY2, NV12 and P010), ASTC (2D, and 3D volume textures), PVR, PKM, BLP, XNB, Build engine tiles, Quake and Half-Life WADs |
-| Materials | MaterialX, USD materials, Godot `.tres`, Substance `.sbsar` icons |
-| 2D game art | Aseprite, Tiled, LDtk, Piskel, Pyxel Edit, Quake sprites, texture atlases and sprite sheets |
-| Pictures | OpenEXR, Radiance HDR, Photoshop PSD and PSB, GIMP XCF, Krita, OpenRaster, JPEG XL, AVIF, HEIC, JPEG 2000, JPEG XR, animated GIF, PNG and WebP, TIFF, QOI, ICNS, ICO, SGI, PAM, farbfeld, XPM, XBM, and 16-bit heightmaps |
-| Retro computer art | Amiga IFF, Atari ST and 8-bit, Commodore 64, MSX, Apple II, BBC Micro, ANSI art, PICO-8 and TIC-80 cartridges |
-| Drawings and CAD | DXF, PDF, Illustrator, EPS and PostScript, SVG, Windows metafiles (WMF, EMF), Macintosh PICT |
-| Stored previews | The pictures saved inside DWG, SolidWorks, Inventor, Revit, Solid Edge, Fusion, DWF, CorelDRAW, Visio, Cinema 4D, ZBrush, Procreate, Affinity, Sketch, Figma, Clip Studio Paint, Paint.NET, Paint Shop Pro, Pixelmator Pro, PaintTool SAI, InDesign, Adobe XD, FreeCAD and Apple iWork files |
-| Colour | Palettes (ASE, ACO, ACT, GPL, KPL, PAL, HEX, Procreate swatches) and lookup tables (`.cube`, `.3dl`) |
-| Science and medicine | DICOM, NIfTI and Analyze, NRRD, MetaImage, NumPy, HDF5 and MATLAB v7.3, NetCDF, FITS, XISF, DPX and Cineon film scans, OME-TIFF, BigTIFF and whole-slide scans |
-| Paths | G-code and binary G-code toolpaths; GPX, TCX, FIT, KML, KMZ and GeoJSON tracks |
+| [3D models](docs/formats.md#3d-models) | glTF and GLB, VRM and VRMA, Wavefront OBJ, STL, FBX, COLLADA, PLY, USD and USDZ, 3MF, 3DS, DirectX `.x`, VRML, X3D, OFF, Draco, MagicaVoxel, Blockbench, Minecraft schematics and structures, Roblox models, Quake and Half-Life MDL, Source MDL, Quake II MD2, Quake III MD3, Doom 3 MD5, IQM and IQE, SMD, Unreal PSK and PSA, MikuMikuDance PMX, PMD and VMD, MetaHuman DNA, 3ds Max, SketchUp, Maya `.ma` and `.mb` |
+| [Point clouds and splats](docs/formats.md#point-clouds-and-splats) | Gaussian splats (3DGS PLY, `.splat`, SPZ, SOG), LAS and LAZ, E57, PCD, PTS, PTX |
+| [Scenes and projects](docs/formats.md#scenes-and-projects) | Blender `.blend`, Godot scenes, Unity scenes and prefabs |
+| [Levels and maps](docs/formats.md#levels-and-maps) | Quake and Half-Life BSP maps, Doom WADs, GZDoom PK3 and PK7, level editors' `.map` sources, Hammer `.vmf`, Roblox places |
+| [Materials](docs/formats.md#materials) | MaterialX, Godot `.tres`, Substance `.sbsar` |
+| [Textures](docs/formats.md#textures) | KTX2 and Basis Universal, KTX, DDS (BC1 to BC7, BC6H, YUY2, NV12, P010), ASTC, Quake and Half-Life texture WADs, XNA and MonoGame XNB, Blizzard BLP, PowerVR PVR, ETC PKM, Build engine ART tiles |
+| [Sprites and tile maps](docs/formats.md#sprites-and-tile-maps) | Aseprite, Tiled TMX and TMJ, LDtk, Piskel, Pyxel Edit, Quake and Half-Life SPR, Quake II SP2, libGDX and Spine atlases, TexturePacker sprite sheets |
+| [Images](docs/formats.md#images) | PNG, JPEG, WebP, GIF, animated PNG, TIFF, BMP, TGA, PCX, ICO and CUR, JPEG 2000, JPEG XL, JPEG XR, AVIF, HEIF and HEIC, OpenEXR, Radiance HDR, Photoshop PSD and PSB, GIMP XCF, Krita, OpenRaster, QOI, Apple ICNS, SGI, PBM, PGM, PPM, PNM and PAM, farbfeld, XPM, XBM, DPX and Cineon film scans, 16-bit PNG heightmaps |
+| [Retro computer art](docs/formats.md#retro-computer-art) | Amiga IFF, Atari ST (DEGAS, NEOchrome, Tiny Stuff), Atari 8-bit, Commodore 64 (Koala Painter, Art Studio, Doodle, hires), ZX Spectrum, Amstrad CPC, MSX, Apple II, BBC Micro, ANSI art, PICO-8 and TIC-80 cartridges |
+| [Palettes and colour tables](docs/formats.md#palettes-and-colour-tables) | Lookup tables (`.cube`, `.3dl`); palettes: ASE, ACO, ACT, GPL, KPL, PAL, HEX, Procreate swatches |
+| [Drawings and CAD](docs/formats.md#drawings-and-cad) | DXF, Rhino `.3dm`, PDF, Illustrator, EPS, PostScript, SVG, Windows metafiles (WMF, EMF), Macintosh PICT |
+| [Documents with stored previews](docs/formats.md#documents-with-stored-previews) | The pictures saved inside DWG, DWF and DWFx, SolidWorks, Inventor, Revit, Solid Edge, Fusion, CorelDRAW, Visio, Cinema 4D, ZBrush, Unreal `.uasset`, Procreate, Affinity, Sketch, Figma, Clip Studio Paint, Paint.NET, Paint Shop Pro, Pixelmator Pro, PaintTool SAI, InDesign, Adobe XD, FreeCAD, and Apple Keynote, Pages and Numbers files |
+| [Game archives](docs/formats.md#game-archives) | Quake PAK, id Tech 4 PK4, Godot PCK, Valve VPK, Build GRP, Unity packages |
+| [Toolpaths and GPS tracks](docs/formats.md#toolpaths-and-gps-tracks) | G-code and binary G-code; GPX, TCX, FIT, KML, KMZ and GeoJSON |
+| [Medical images](docs/formats.md#medical-images) | DICOM, NIfTI, Analyze, MetaImage, NRRD |
+| [Scientific data](docs/formats.md#scientific-data) | FITS, XISF, NumPy, HDF5, MATLAB v7.3, NetCDF, OME-TIFF, BigTIFF, whole-slide scans (Aperio SVS, Hamamatsu NDPI, Leica SCN) |
 
-[docs/formats.md](docs/formats.md) lists all of them with their file extensions, and [docs/format-details.md](docs/format-details.md) says what each reader covers and what it leaves out.  Ordinary pictures and documents (PNG, JPEG, PDF and the like) open in the viewer, but Slerp leaves their thumbnails to the desktop's own unless you switch them on.
+[docs/formats.md](docs/formats.md) gives every format's file extensions and says what each reader covers and what it leaves out.  Ordinary pictures and documents (PNG, JPEG, PDF and the like) open in the viewer, but Slerp leaves their thumbnails to the desktop's own unless you switch them on.
 
 ## Installing
 
