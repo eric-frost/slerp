@@ -4,7 +4,7 @@ Slerp is a viewer for 2D and 3D graphics files that supports most of about 200 f
 
 Slerp is vibe coded.  I just told the AI what I wanted it to do and it wrote all of the code, the tests included.  Bug reports are welcome, most of all with a file that you're free to share.
 
-![Thumbnails Slerp made of a folder of models, splats, textures, a material, levels, ANSI art, a sprite sheet, a lookup table and a GPS track](docs/images/thumbnails.webp)
+![Thumbnails Slerp made of a folder of Blender, Maya, MagicaVoxel and USD models, a Gaussian splat, textures, a material, a tissue slide scan, ANSI art, a tile map, a lookup table, a 3D print, a GPS track, a MetaHuman, a CAD drawing, Minecraft and Roblox builds, and a view inside a Doom map](docs/images/thumbnails.webp)
 
 ## What it does
 
@@ -17,12 +17,10 @@ Slerp is vibe coded.  I just told the AI what I wanted it to do and it wrote all
 
 | | |
 |---|---|
-| ![A Poly Haven armchair in the viewer](docs/images/viewer-model.webp) | ![Freedoom's first map, walked in first person](docs/images/viewer-level.webp) |
-| A glTF model | A Doom map, in first person |
-| ![The Contents panel beside a glTF lantern](docs/images/viewer-contents.webp) | ![A Basis Universal KTX2 texture with its controls](docs/images/viewer-texture.webp) |
-| The Contents panel | A KTX2 texture compressed with Basis Universal |
-
-The pictures show freely licensed samples: Poly Haven's Lantern, ArmChair and Venice sunset sky, the USD Working Group's teapot, the Khronos FlightHelmet's texture and ambientCG's Bricks097 material (CC0); Freedoom and a LibreQuake map (BSD-3-Clause); a knight from MagicaVoxel's samples, Niantic's horned lizard splat, a Matplotlib colour table and a Ludum Dare sprite sheet (MIT); ANSI art from ansilove's examples (BSD-2-Clause), Willow Garage's PR2 head (BSD) and a GPS track from gpxpy's tests (Apache-2.0).
+| ![A cartoon robot dancing in the viewer, with its clips and morph targets beside it](docs/images/viewer-animation.webp) | ![LibreQuake's first level, walked in first person](docs/images/viewer-level.webp) |
+| A character playing one of its animations | A Quake level, in first person |
+| ![A slice through a brain MRI, with its plane, window and colour controls](docs/images/viewer-volume.webp) | ![The Contents panel beside a glTF chess set](docs/images/viewer-contents.webp) |
+| Slicing through an MRI volume | The Contents panel |
 
 ## What it reads
 
@@ -248,3 +246,7 @@ Packaging: `.github/workflows/release.yml` builds and smoke-tests every release 
 Slerp is licensed under either of the [MIT licence](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option.  Unless you say otherwise, any contribution you submit for inclusion in Slerp is licensed the same way, without any additional terms or conditions.
 
 Slerp includes work by others under their own permissive licences: Epic Games' openriglogic (MIT), Microsoft's jxrlib (BSD-2-Clause), the SketchUp file layouts of OpenSKP (MIT), the Quake and Doom palettes of LibreQuake and Freedoom (BSD-3-Clause), Lucide's icons (ISC), the Unscii and Hershey fonts (public domain), two CC0 photos, Matplotlib's colour maps, and shading ported from the Khronos glTF Sample Renderer (Apache-2.0).  It is built on several hundred Rust crates, among them hayro, whose PDF fonts come from PDFium (BSD-3-Clause), and egui, whose fonts are under the SIL Open Font License and the Ubuntu Font Licence.  [THIRD-PARTY.md](THIRD-PARTY.md) lists them all with their notices; the packages install it beside the README.
+
+## Credits
+
+The pictures above show freely licensed samples: Blender Studio's cube diorama, Poly Haven's Venice sunset sky and chess set, the Khronos FlightHelmet's texture, ambientCG's Bricks097 material, Kenney's Tiny Dungeon map, a scan from OpenSlide's test slides, Quaternius's robot, TemplateFlow's MNI152 brain template and a 3D print of the Nefertiti Hack scan (CC0); Freedoom and a LibreQuake level (BSD-3-Clause); a knight from MagicaVoxel's samples, Niantic's horned lizard splat, a Matplotlib colour table, a T. rex from Aspose's CAD examples, an island from schematic4j's tests and a village from Roblox's open-game-eval templates (MIT); a yeti from the Babylon.js exporters' samples and a GPS track from gpxpy's tests (Apache-2.0); ANSI art from ansilove's examples (BSD-2-Clause) and Willow Garage's PR2 head (BSD); and the Carbon Frame Bike by Robert Schweier and prefrontal cortex ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).  The face is a MetaHuman, made with Epic Games' MetaHuman Creator.
