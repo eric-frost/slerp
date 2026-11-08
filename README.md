@@ -50,13 +50,34 @@ Ready-made builds are on the [Releases page](https://github.com/eric-frost/slerp
 
 ### Windows
 
-[`Slerp-Setup-windows-x64.exe`](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-Setup-windows-x64.exe) installs Slerp for your account only, without administrator rights, in `%LOCALAPPDATA%\Programs\Slerp`.  It sets up Explorer's thumbnails and the "Open with" entry, and adds the viewer to the Start menu.  Because the installer isn't signed, SmartScreen says "Windows protected your PC": click "More info", then "Run anyway".  Smart App Control, when it is switched on, blocks unsigned programs outright.  Settings, Apps, Installed apps removes Slerp again and puts back any thumbnail handler it replaced.  The installer and the uninstaller also run silently, with `/VERYSILENT`.
+With the installer:
 
-[`Slerp-windows-x64.zip`](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-windows-x64.zip) holds the same programs without an installer: `slerp.exe` (the command line and the viewer), `slerpw.exe` (opens files in the viewer without a console window) and `slerp_shell.dll` (Explorer's thumbnail handler).  Unpack them into a folder that stays put and run `slerp.exe register` there once, without administrator rights; `slerp.exe unregister` undoes it before you delete the folder.  Explorer keeps the DLL loaded, so to replace it by hand, sign out first.
+1. Download [`Slerp-Setup-windows-x64.exe`](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-Setup-windows-x64.exe).
+2. Run it.  Because the installer isn't signed, SmartScreen says "Windows protected your PC": click "More info", then "Run anyway".  Smart App Control, when it is switched on, blocks unsigned programs outright.
+3. Open Slerp from the Start menu, or from "Open with" on a file in Explorer.
+
+The installer sets Slerp up for your account only, without administrator rights, in `%LOCALAPPDATA%\Programs\Slerp`, with Explorer's thumbnails, the "Open with" entry and the viewer in the Start menu.  Settings, Apps, Installed apps removes Slerp again and puts back any thumbnail handler it replaced.  The installer and the uninstaller also run silently, with `/VERYSILENT`.
+
+Without the installer:
+
+1. Download [`Slerp-windows-x64.zip`](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-windows-x64.zip).  It holds the same programs: `slerp.exe` (the command line and the viewer), `slerpw.exe` (opens files in the viewer without a console window) and `slerp_shell.dll` (Explorer's thumbnail handler).
+2. Unpack it into a folder that stays put.
+3. Run `slerp.exe register` in that folder, once.  It needs no administrator rights.
+
+To remove it, run `slerp.exe unregister` before you delete the folder.  Explorer keeps the DLL loaded, so to replace it by hand, sign out first.
 
 ### macOS
 
-[`Slerp-macos-arm64.dmg`](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-macos-arm64.dmg) holds `Slerp.app`, for Macs with Apple Silicon; drag it to Applications.  The app holds the viewer and a Quick Look extension that gives Finder thumbnails of the formats macOS doesn't know itself, which Finder starts using once the app has been opened.  The app is signed ad hoc but not notarized by Apple, so macOS blocks it the first time.  Then open System Settings, Privacy & Security, and click "Open Anyway" beside the message about Slerp.  Or install it from Terminal, which avoids the warning, since curl doesn't mark what it downloads as coming from the internet:
+`Slerp.app` is for Macs with Apple Silicon; Intel Macs aren't supported.  The app holds the viewer and a Quick Look extension that gives Finder thumbnails of the formats macOS doesn't know itself, which Finder starts using once the app has been opened.  The app is signed ad hoc but not notarized by Apple, so macOS blocks it the first time.
+
+With Finder:
+
+1. Download [`Slerp-macos-arm64.dmg`](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-macos-arm64.dmg).
+2. Open it and drag `Slerp.app` to Applications.
+3. Open Slerp.  macOS refuses the first time.
+4. Open System Settings, Privacy & Security, and click "Open Anyway" beside the message about Slerp.
+
+Or install it from Terminal with this one command, which avoids the warning, since curl doesn't mark what it downloads as coming from the internet:
 
 ```
 curl -fL -o /tmp/Slerp.zip \
@@ -67,30 +88,41 @@ curl -fL -o /tmp/Slerp.zip \
 
 The same command updates Slerp later: it replaces the app that is there.
 
-Intel Macs aren't supported.
-
 ### Linux
 
-Each distribution gets two packages: `slerp`, the program with its thumbnailer, MIME types, menu entry and icon, and `slerp-qt-plugin`, the optional Qt image plugin (below), kept apart so that only Qt desktops pull in Qt.  The file names below are for x86_64; on arm64 they end in `arm64.deb`, `aarch64.rpm` and `aarch64.tar.gz` instead.
+Each distribution gets two packages: `slerp`, the program with its thumbnailer, MIME types, menu entry and icon, and `slerp-qt-plugin`, the optional Qt image plugin (below), kept apart so that only Qt desktops pull in Qt.
 
-- **Debian 12 or newer, Ubuntu 22.04 or newer:** `sudo apt install ./slerp_0.1.0-1_amd64.deb ./slerp-qt-plugin_0.1.0-1_amd64.deb`
-- **Fedora:** `sudo dnf install ./slerp-0.1.0-1.x86_64.rpm ./slerp-qt-plugin-0.1.0-1.x86_64.rpm`
-- **Arch Linux** (x86_64 only): `sudo pacman -U slerp-0.1.0-1-x86_64.pkg.tar.zst slerp-qt-plugin-0.1.0-1-x86_64.pkg.tar.zst`
-- **Other distributions:** unpack `slerp-0.1.0-linux-x86_64.tar.gz` and run `sudo ./install.sh` in it, which installs under `/usr/local` (`--uninstall` removes it again).  GNOME's file managers need `sudo ./install.sh --prefix /usr`, because their thumbnail sandbox sees only `/usr`.  The program needs the Vulkan loader (`libvulkan1` or `vulkan-loader`).
+1. Download both files for your distribution from the [Releases page](https://github.com/eric-frost/slerp/releases/latest).  The names below are for x86_64; on arm64 they end in `arm64.deb`, `aarch64.rpm` and `aarch64.tar.gz` instead.
+2. Install them:
+   - **Debian 12 or newer, Ubuntu 22.04 or newer:** `sudo apt install ./slerp_0.1.0-1_amd64.deb ./slerp-qt-plugin_0.1.0-1_amd64.deb`
+   - **Fedora:** `sudo dnf install ./slerp-0.1.0-1.x86_64.rpm ./slerp-qt-plugin-0.1.0-1.x86_64.rpm`
+   - **Arch Linux** (x86_64 only): `sudo pacman -U slerp-0.1.0-1-x86_64.pkg.tar.zst slerp-qt-plugin-0.1.0-1-x86_64.pkg.tar.zst`
+   - **Other distributions:** unpack `slerp-0.1.0-linux-x86_64.tar.gz` and run `sudo ./install.sh` in it, which installs under `/usr/local` (`--uninstall` removes it again).  GNOME's file managers need `sudo ./install.sh --prefix /usr`, because their thumbnail sandbox sees only `/usr`.  The program needs the Vulkan loader (`libvulkan1` or `vulkan-loader`).
+3. If you use Dolphin, switch Slerp's thumbnails on there as [After installing: Dolphin](#after-installing-dolphin) says.
 
 The packages recommend Mesa's Vulkan drivers, whose lavapipe draws 3D thumbnails where there is no GPU driver, and suggest libheif (HEIC pictures) and Ghostscript (PostScript and EPS files without a stored preview).
 
 ### From source
 
-Slerp needs Rust 1.93 or newer, a C and C++ compiler, libclang (for Basis Universal's transcoder) and the Wayland and xkbcommon development files.  On Debian and Ubuntu:
+1. Install Rust 1.93 or newer, a C and C++ compiler, libclang (for Basis Universal's transcoder) and the Wayland and xkbcommon development files.  On Debian and Ubuntu:
 
-```
-sudo apt install cargo libclang-dev libwayland-dev libxkbcommon-dev \
-  pkg-config g++
-cargo build --release
-```
+   ```
+   sudo apt install cargo libclang-dev libwayland-dev libxkbcommon-dev \
+     pkg-config g++
+   ```
 
-The repository's `.cargo/config.toml` builds into `local/target/`.  Then install, as root, `local/target/release/slerp` to `/usr/local/bin` or `/usr/bin`, `data/slerp.thumbnailer` to `share/thumbnailers/`, `data/slerp.xml` to `share/mime/packages/` followed by `update-mime-database`, `data/slerp.desktop` to `share/applications/` followed by `update-desktop-database`, and `data/slerp.svg` to `share/icons/hicolor/scalable/apps/`.  GNOME's thumbnail sandbox sees only `/usr`, so its file managers need the `/usr` prefix.
+2. Build Slerp.  The repository's `.cargo/config.toml` builds into `local/target/`.
+
+   ```
+   cargo build --release
+   ```
+
+3. As root, install the files under `/usr/local` or `/usr`.  GNOME's thumbnail sandbox sees only `/usr`, so its file managers need the `/usr` prefix.
+   - `local/target/release/slerp` to `bin/`
+   - `data/slerp.thumbnailer` to `share/thumbnailers/`
+   - `data/slerp.xml` to `share/mime/packages/`, then run `update-mime-database`
+   - `data/slerp.desktop` to `share/applications/`, then run `update-desktop-database`
+   - `data/slerp.svg` to `share/icons/hicolor/scalable/apps/`
 
 The viewer's heavier picture decoders are Cargo features, all on by default: `heic` (loads the system's libheif at run time), `avif` (the rav1d AV1 decoder) and `jxl` (jxl-rs).  `cargo build --release --no-default-features --features viewer,avif` keeps only the ones listed, and without `viewer` the program is a thumbnailer alone, half the size.  `--features avif-asm` adds rav1d's assembly, which decodes AV1 several times faster but needs the `nasm` assembler on x86.
 
@@ -98,27 +130,38 @@ The release files are made by `tools/build-linux.sh` (the Linux packages and tar
 
 ### The Qt image plugin
 
-`qt/` holds an optional plugin for Qt 6 that makes every Qt program that reads pictures understand Slerp's files: Gwenview opens KTX2, KTX and ASTC textures and the other formats no Qt plugin reads, and Dolphin's Information panel and Gwenview show models, levels and materials slowly turning.  The packages above include it as `slerp-qt-plugin`; to build it by hand you need CMake and `qt6-base-dev`:
+`qt/` holds an optional plugin for Qt 6 that makes every Qt program that reads pictures understand Slerp's files: Gwenview opens KTX2, KTX and ASTC textures and the other formats no Qt plugin reads, and Dolphin's Information panel and Gwenview show models, levels and materials slowly turning.  The packages above include it as `slerp-qt-plugin`.  To build it by hand:
 
-```
-cmake -S qt -B build-qt -DCMAKE_BUILD_TYPE=Release \
-  -DSLERP_EXECUTABLE=/usr/local/bin/slerp
-cmake --build build-qt --target slerp_qimage
-sudo cp build-qt/plugins/imageformats/slerp_qimage.so \
-  "$(qtpaths6 --query QT_INSTALL_PLUGINS)/imageformats/"
-```
+1. Install CMake and `qt6-base-dev`.
+2. Build the plugin.  `SLERP_EXECUTABLE` is where the plugin starts Slerp's helper from when none is running (it falls back to `slerp` on the `PATH`).
 
-Qt looks only in its own plugin folder, so the plugin can't go under `/usr/local`.  Programs load it when they start, so restart Dolphin and Gwenview afterwards.  `SLERP_EXECUTABLE` is where the plugin starts Slerp's helper from when none is running (it falls back to `slerp` on the `PATH`).
+   ```
+   cmake -S qt -B build-qt -DCMAKE_BUILD_TYPE=Release \
+     -DSLERP_EXECUTABLE=/usr/local/bin/slerp
+   cmake --build build-qt --target slerp_qimage
+   ```
+
+3. Copy it into Qt's own plugin folder.  Qt looks only there, so the plugin can't go under `/usr/local`.
+
+   ```
+   sudo cp build-qt/plugins/imageformats/slerp_qimage.so \
+     "$(qtpaths6 --query QT_INSTALL_PLUGINS)/imageformats/"
+   ```
+
+4. Restart Dolphin and Gwenview.  Programs load plugins when they start.
 
 ### After installing: Dolphin
 
-Most file managers pick up Slerp's thumbnailer by themselves.  Dolphin also keeps a list of enabled preview plugins, so each user who wants Slerp's thumbnails there runs this once (and again after an update that adds formats):
+Most file managers pick up Slerp's thumbnailer by themselves.  Dolphin also keeps a list of enabled preview plugins, so each user who wants Slerp's thumbnails there does this once, and again after an update that adds formats:
 
-```
-slerp associate --apply
-```
+1. Run:
 
-It switches on "Slerp" in Dolphin's preview settings (Settings, Interface, Previews) and applies the user's choice of formats (see [Choosing file types](#choosing-file-types)).  Restart Dolphin afterwards; it reads the list when it starts.
+   ```
+   slerp associate --apply
+   ```
+
+   It switches on "Slerp" in Dolphin's preview settings (Settings, Interface, Previews) and applies the user's choice of formats (see [Choosing file types](#choosing-file-types)).
+2. Restart Dolphin.  It reads the list when it starts.
 
 ## Using Slerp
 
