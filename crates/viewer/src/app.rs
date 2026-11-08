@@ -259,7 +259,7 @@ pub struct Viewer {
     /// A scene being written as GLB.
     glb: Option<save_glb::Saving>,
     /// Settings > File Types, while open.
-    file_types: Option<crate::file_types::FileTypes>,
+    file_types: Option<crate::file_types::Page>,
 }
 
 impl Viewer {
@@ -356,9 +356,9 @@ impl Viewer {
             // `SLERP_FILE_TYPES=1` (or a search) opens the page at start, for
             // tests and screenshots.
             file_types: crate::env::var("SLERP_FILE_TYPES").map(|search| {
-                let mut page = crate::file_types::FileTypes::open();
+                let page = crate::file_types::FileTypes::open();
                 if search != "1" {
-                    page.search = search;
+                    page.lock().search = search;
                 }
                 page
             }),
@@ -848,11 +848,10 @@ impl Viewer {
             Action::ToggleMenuBar => self.ui.show_menu = !self.ui.show_menu,
             Action::Shortcuts => self.ui.shortcuts = !self.ui.shortcuts,
             Action::About => self.ui.about = true,
-            Action::FileTypes => {
-                if self.file_types.is_none() {
-                    self.file_types = Some(crate::file_types::FileTypes::open());
-                }
-            }
+            Action::FileTypes => match &self.file_types {
+                Some(_) => crate::file_types::raise(ctx),
+                None => self.file_types = Some(crate::file_types::FileTypes::open()),
+            },
             Action::Frame => {
                 if let Some(Document { content: Content::Pages(p), .. }) = &mut self.doc {
                     p.fit_now();
@@ -1369,10 +1368,6 @@ impl Viewer {
             return;
         }
         if ctx.any_popup_open() {
-            return;
-        }
-        // The settings page closes with Esc, as Qt's dialogs do.
-        if self.file_types.take().is_some() {
             return;
         }
         if !self.saved.esc_closes {
@@ -2155,8 +2150,8 @@ impl Viewer {
     }
 
     fn dialogs(&mut self, ctx: &egui::Context) {
-        if let Some(page) = &mut self.file_types
-            && !page.show(ctx)
+        if let Some(page) = &self.file_types
+            && !crate::file_types::show(page, ctx)
         {
             self.file_types = None;
         }
@@ -2284,7 +2279,9 @@ impl Viewer {
 
         // 1. Background work, files dropped in or sent by Finder, the
         //    keyboard.
-        self.theme.poll(&ctx);
+        if self.theme.poll(&ctx) && self.file_types.is_some() {
+            ctx.request_repaint_of(crate::file_types::window_id());
+        }
         self.poll_background(&ctx);
         contents_view::poll(self, &ctx);
         if let Some(path) = ctx.input(|i| i.raw.dropped_files.iter().find_map(|f| f.path.clone())) {

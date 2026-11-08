@@ -1,15 +1,60 @@
-//! Settings > File Types: which formats get Slerp's thumbnails in the file
-//! manager and open in Slerp by default.  Formats are grouped by category
-//! with a switch for each row and each category, a search box, what makes
-//! each format's thumbnails and opens it on this system now, and the notes
-//! the association manager has for it (KDE's own plugins winning in
-//! Dolphin, Windows' protected defaults).  Changes take effect with Apply,
-//! through `slerp_associate`, as `slerp associate` does them.
+//! Settings > File Types, a window of its own beside the viewer's: which
+//! formats get Slerp's thumbnails in the file manager and open in Slerp by
+//! default.  Each category is a tab, down the left side since there are too
+//! many for a row, with switches for the whole category and for each format
+//! in it, a search box whose matches the tabs count, what makes each
+//! format's thumbnails and opens it on this system now, and the notes the
+//! association manager has for it (KDE's own plugins winning in Dolphin,
+//! Windows' protected defaults).  Changes take effect with Apply, through
+//! `slerp_associate`, as `slerp associate` does them.
 
+use egui::mutex::Mutex;
 use slerp_associate::{Context, Report, Status};
 use slerp_core::choices::Choices;
 use slerp_core::formats::{Category, FORMATS, Format};
 use slerp_theme::widgets;
+use std::sync::Arc;
+
+/// The space around a tab's name and count: the padding at each end, the
+/// gap between them, the scroll bar's width and the panel's margins.
+const TAB_PADDING: f32 = 2.0 * 8.0 + 16.0 + 12.0 + 2.0 * 8.0;
+
+/// The usual widths of a format's columns: its name, the two switches, what
+/// makes its thumbnails and what opens it.
+const COLUMNS: [f32; 5] = [380.0, 130.0, 170.0, 250.0, 180.0];
+
+/// How far a narrower window may shrink the columns of text, as a share of
+/// their usual widths.
+const NARROWEST_TEXT: f32 = 0.6;
+
+/// The page, held by the viewer, which keeps its window open, and by the
+/// window, whose frames run apart from the viewer's.
+pub type Page = Arc<Mutex<FileTypes>>;
+
+/// The page's window, as egui knows it.
+pub fn window_id() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("file-types")
+}
+
+/// Asks egui to keep the page's window open, as the viewer must in each of
+/// its frames.  Returns false once the window has been closed.
+pub fn show(page: &Page, ctx: &egui::Context) -> bool {
+    if page.lock().closed {
+        return false;
+    }
+    let builder = egui::ViewportBuilder::default()
+        .with_title("File Types — Slerp")
+        .with_inner_size([1440.0, 900.0])
+        .with_min_inner_size([720.0, 420.0]);
+    let page = page.clone();
+    ctx.show_viewport_deferred(window_id(), builder, move |ui, _| page.lock().ui(ui));
+    true
+}
+
+/// Brings the open window to the front.
+pub fn raise(ctx: &egui::Context) {
+    ctx.send_viewport_cmd_to(window_id(), egui::ViewportCommand::Focus);
+}
 
 pub struct FileTypes {
     ctx: Option<Context>,
@@ -21,27 +66,43 @@ pub struct FileTypes {
     /// each Apply.
     statuses: Vec<Status>,
     pub search: String,
+    /// The category whose tab is open.
+    category: Category,
     /// The outcome of the last Apply or Undo, and whether it failed.
     message: Option<(String, bool)>,
     /// Puts the keyboard in the search box on the first frame.
     focus_search: bool,
+    /// The window has been closed; the viewer lets go of it in its next
+    /// frame.
+    closed: bool,
+}
+
+/// The widths of a row's first four columns, for a row `width` wide without
+/// the gaps between them.  The last column takes what they leave.
+fn column_widths(width: f32) -> [f32; 4] {
+    let [name, thumbnails, default, thumbnails_by, opens_with] = COLUMNS;
+    let text = (width - thumbnails - default) / (name + thumbnails_by + opens_with);
+    let text = text.clamp(NARROWEST_TEXT, 1.0);
+    [name * text, thumbnails, default, thumbnails_by * text]
 }
 
 impl FileTypes {
-    pub fn open() -> FileTypes {
+    pub fn open() -> Page {
         let ctx = Context::system();
         let saved = ctx.as_ref().map(Context::load_choices).unwrap_or_default();
         let statuses = ctx.as_ref().map(|c| slerp_associate::status(c, &saved)).unwrap_or_default();
         let message = ctx.as_ref().err().map(|e| (format!("Can't change file types here: {e}"), true));
-        FileTypes {
+        Arc::new(Mutex::new(FileTypes {
             ctx: ctx.ok(),
             edit: saved.clone(),
             saved,
             statuses,
             search: String::new(),
+            category: Category::ALL[0],
             message,
             focus_search: true,
-        }
+            closed: false,
+        }))
     }
 
     fn status(&self, f: &Format) -> Option<&Status> {
@@ -61,101 +122,175 @@ impl FileTypes {
             || f.mime_names().any(|m| m.contains(q))
     }
 
-    /// Draws the page as a window.  Returns false once it is closed.
-    pub fn show(&mut self, ctx: &egui::Context) -> bool {
-        let mut open = true;
-        let mut close = false;
-        let screen = ctx.content_rect().size();
-        egui::Window::new("File Types")
-            .open(&mut open)
-            .collapsible(false)
-            .default_size([(screen.x * 0.9).min(1280.0), (screen.y * 0.85).min(960.0)])
-            .min_width(640.0)
-            .show(ctx, |ui| close = self.ui(ui));
-        open && !close
-    }
-
-    fn ui(&mut self, ui: &mut egui::Ui) -> bool {
+    /// Fills the window: the search and what the switches mean along the
+    /// top, the buttons along the bottom, the tabs down the left and the
+    /// open tab's formats in the rest, which panels fit to the window's size.
+    fn ui(&mut self, ui: &mut egui::Ui) {
         let p = slerp_theme::palette(ui.ctx());
         let weak = p.inactive_text;
+        let frame = egui::Frame::central_panel(ui.style());
+
         // 1. Search and what the switches mean.
-        ui.horizontal(|ui| {
-            ui.label("Search:");
-            let field =
-                ui.add(widgets::text_field(ui.ctx(), &mut self.search).hint_text("Name, extension or MIME type"));
-            if std::mem::take(&mut self.focus_search) {
-                field.request_focus();
+        egui::Panel::top("file-types-search").frame(frame).show_separator_line(false).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Search:");
+                let field =
+                    ui.add(widgets::text_field(ui.ctx(), &mut self.search).hint_text("Name, extension or MIME type"));
+                if std::mem::take(&mut self.focus_search) {
+                    field.request_focus();
+                }
+            });
+            ui.label(
+                egui::RichText::new(
+                    "Thumbnails: Slerp draws the file manager's previews of the format.  Open by default: Slerp opens \
+                     the format when you double-click it (otherwise Slerp is only offered in \"Open with\").",
+                )
+                .color(weak),
+            );
+            for limit in slerp_associate::limits() {
+                ui.label(egui::RichText::new(*limit).color(weak).small());
             }
         });
-        ui.label(
-            egui::RichText::new(
-                "Thumbnails: Slerp draws the file manager's previews of the format.  Open by default: Slerp opens \
-                 the format when you double-click it (otherwise Slerp is only offered in \"Open with\").",
-            )
-            .color(weak),
-        );
-        for limit in slerp_associate::limits() {
-            ui.label(egui::RichText::new(*limit).color(weak).small());
-        }
-        ui.add_space(4.0);
 
-        // 2. The formats, by category.
-        let footer = 2.0 * ui.spacing().interact_size.y + 24.0;
-        let height = (ui.available_height() - footer).max(160.0);
-        egui::ScrollArea::vertical().max_height(height).auto_shrink([false, false]).show(ui, |ui| {
-            for category in Category::ALL {
-                let formats: Vec<&'static Format> =
-                    FORMATS.iter().filter(|f| f.category == category && self.matches(f)).collect();
-                if !formats.is_empty() {
-                    self.category_ui(ui, category, &formats);
+        // 2. The buttons and the last outcome.  Esc closes the window too,
+        //    as it does Qt's dialogs.
+        let mut close = ui.input(|i| i.viewport().close_requested())
+            || ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        egui::Panel::bottom("file-types-buttons").frame(frame).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let changed = self.edit != self.saved;
+                if ui.add_enabled(changed && self.ctx.is_some(), egui::Button::new("Apply")).clicked() {
+                    self.apply();
+                }
+                if ui
+                    .add_enabled(self.edit != Choices::default(), egui::Button::new("Restore Defaults"))
+                    .on_hover_text("Slerp's own choice for every format; Apply makes it take effect")
+                    .clicked()
+                {
+                    self.edit = Choices::default();
+                }
+                if ui
+                    .add_enabled(self.ctx.is_some(), egui::Button::new("Undo Slerp's Changes"))
+                    .on_hover_text(
+                        "Puts back everything Slerp changed outside its own settings, other apps' defaults \
+                         included (slerp associate --reset)",
+                    )
+                    .clicked()
+                {
+                    self.reset();
+                }
+                if ui.button("Close").clicked() {
+                    close = true;
+                }
+                if changed {
+                    ui.label(egui::RichText::new("Not applied yet").color(weak));
+                }
+            });
+            if let Some((text, error)) = &self.message {
+                let color = if *error { p.negative } else { weak };
+                ui.label(egui::RichText::new(text).color(color));
+            }
+        });
+        if close {
+            self.closed = true;
+            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+        }
+
+        // 3. A tab for each category down the left, counting the formats the
+        //    search matches, and the open tab's formats beside them.  When
+        //    the search leaves the open tab empty, the first tab with matches
+        //    opens instead.  Ctrl+Page Up and Ctrl+Page Down (Command on a Mac) step
+        //    through the tabs, as in other tabbed windows.
+        let counts: Vec<(Category, usize)> = Category::ALL
+            .into_iter()
+            .map(|c| (c, FORMATS.iter().filter(|f| f.category == c && self.matches(f)).count()))
+            .collect();
+        let with_matches: Vec<Category> = counts.iter().filter(|(_, n)| *n > 0).map(|(c, _)| *c).collect();
+        if !with_matches.is_empty() && !with_matches.contains(&self.category) {
+            self.category = with_matches[0];
+        }
+        let (back, forward) = ui.input_mut(|i| {
+            (
+                i.consume_key(egui::Modifiers::COMMAND, egui::Key::PageUp),
+                i.consume_key(egui::Modifiers::COMMAND, egui::Key::PageDown),
+            )
+        });
+        if let Some(at) = with_matches.iter().position(|c| *c == self.category) {
+            let n = with_matches.len();
+            if back {
+                self.category = with_matches[(at + n - 1) % n];
+            } else if forward {
+                self.category = with_matches[(at + 1) % n];
+            }
+        }
+        // The tab column is as wide as the longest name and count, so no
+        // name runs into its count whatever the font.
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let text_width = |text: String| ui.painter().layout_no_wrap(text, font.clone(), weak).size().x;
+        let name = Category::ALL.into_iter().map(|c| text_width(c.name().to_string())).fold(0.0, f32::max);
+        let count = text_width(FORMATS.len().to_string());
+        egui::Panel::left("file-types-tabs")
+            .frame(frame)
+            .resizable(false)
+            .exact_size(name + count + TAB_PADDING)
+            .show(ui, |ui| self.tabs_ui(ui, &counts));
+        egui::CentralPanel::default_margins().show(ui, |ui| {
+            let formats: Vec<&'static Format> =
+                FORMATS.iter().filter(|f| f.category == self.category && self.matches(f)).collect();
+            if formats.is_empty() {
+                ui.label(egui::RichText::new("No format matches the search.").color(weak));
+            } else {
+                self.category_ui(ui, &formats);
+            }
+        });
+    }
+
+    /// The category tabs, one row each: the open one in the selection
+    /// colour, each with how many of its formats the search matches (all of
+    /// them without a search).  A tab with no matches can't be opened.
+    fn tabs_ui(&mut self, ui: &mut egui::Ui, counts: &[(Category, usize)]) {
+        let p = slerp_theme::palette(ui.ctx());
+        let row = ui.spacing().interact_size.y + 6.0;
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        egui::ScrollArea::vertical().id_salt("file-type-tabs").auto_shrink([false, false]).show(ui, |ui| {
+            for &(category, count) in counts {
+                let sense = if count > 0 { egui::Sense::click() } else { egui::Sense::hover() };
+                let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), row), sense);
+                let open = category == self.category;
+                let (fill, text) = if open {
+                    (p.highlight, p.highlighted_text)
+                } else if count == 0 {
+                    (egui::Color32::TRANSPARENT, p.inactive_text)
+                } else if response.hovered() {
+                    (p.hover_fill, p.window_text)
+                } else {
+                    (egui::Color32::TRANSPARENT, p.window_text)
+                };
+                let inner = rect.shrink2(egui::vec2(8.0, 0.0));
+                let painter = ui.painter();
+                painter.rect_filled(rect, 3.0, fill);
+                painter.text(inner.left_center(), egui::Align2::LEFT_CENTER, category.name(), font.clone(), text);
+                let count_color = if open { text } else { p.inactive_text };
+                painter.text(
+                    inner.right_center(),
+                    egui::Align2::RIGHT_CENTER,
+                    count.to_string(),
+                    font.clone(),
+                    count_color,
+                );
+                if response.clicked() {
+                    self.category = category;
                 }
             }
         });
-
-        // 3. The buttons and the last outcome.
-        ui.separator();
-        let mut close = false;
-        ui.horizontal(|ui| {
-            let changed = self.edit != self.saved;
-            if ui.add_enabled(changed && self.ctx.is_some(), egui::Button::new("Apply")).clicked() {
-                self.apply();
-            }
-            if ui
-                .add_enabled(self.edit != Choices::default(), egui::Button::new("Restore Defaults"))
-                .on_hover_text("Slerp's own choice for every format; Apply makes it take effect")
-                .clicked()
-            {
-                self.edit = Choices::default();
-            }
-            if ui
-                .add_enabled(self.ctx.is_some(), egui::Button::new("Undo Slerp's Changes"))
-                .on_hover_text(
-                    "Puts back everything Slerp changed outside its own settings, other apps' defaults \
-                     included (slerp associate --reset)",
-                )
-                .clicked()
-            {
-                self.reset();
-            }
-            if ui.button("Close").clicked() {
-                close = true;
-            }
-            if changed {
-                ui.label(egui::RichText::new("Not applied yet").color(weak));
-            }
-        });
-        if let Some((text, error)) = &self.message {
-            let color = if *error { p.negative } else { weak };
-            ui.label(egui::RichText::new(text).color(color));
-        }
-        close
     }
 
-    fn category_ui(&mut self, ui: &mut egui::Ui, category: Category, formats: &[&'static Format]) {
+    /// The open tab: the category's own switches, then a row per format.
+    fn category_ui(&mut self, ui: &mut egui::Ui, formats: &[&'static Format]) {
         let p = slerp_theme::palette(ui.ctx());
         let weak = p.inactive_text;
+        let category = self.category;
         // 1. The category's own switches, on when every format is.
-        ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(category.name()).strong());
             ui.add_space(12.0);
@@ -186,93 +321,115 @@ impl FileTypes {
         // 2. One row per format, in columns as wide in every category, so
         //    they line up down the page: the format and its extensions, the
         //    two switches, what makes its thumbnails and what opens it now.
+        //    The columns of text give up room in a narrower window, and one
+        //    too narrow even then scrolls sideways.
+        ui.add_space(4.0);
         let row = ui.spacing().interact_size.y;
-        let widths = [380.0, 130.0, 170.0, 250.0];
-        for (i, f) in formats.iter().enumerate() {
-            let status = self.status(f);
-            let thumbs_by = status.and_then(|s| s.thumbnails_by.clone()).unwrap_or_else(|| "nothing".into());
-            let opens_with = status.and_then(|s| s.opens_with.clone()).unwrap_or_else(|| "nothing".into());
-            let notes: Vec<String> = status.map(|s| s.notes.clone()).unwrap_or_default();
-            let rivals: Vec<String> = status.map(|s| s.kde_rivals.clone()).unwrap_or_default();
-            let exts: Vec<String> = f
-                .extensions()
-                .iter()
-                .chain(f.by_content.iter())
-                .map(|e| format!(".{e}"))
-                .chain(f.mime.iter().flat_map(|m| m.patterns.iter().map(|p| p.to_string())))
-                .collect();
-            let mut shown = exts.iter().take(5).cloned().collect::<Vec<_>>().join(" ");
-            if exts.len() > 5 {
-                shown.push_str(&format!(" +{}", exts.len() - 5));
-            }
-            let background = ui.painter().add(egui::Shape::Noop);
-            let cell = |ui: &mut egui::Ui, width: f32, add: &mut dyn FnMut(&mut egui::Ui)| {
-                ui.allocate_ui_with_layout(
-                    egui::vec2(width, row),
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| {
-                        ui.set_min_width(width);
-                        add(ui);
-                    },
-                );
-            };
-            let response = ui.horizontal(|ui| {
-                cell(ui, widths[0], &mut |ui| {
-                    ui.label(f.name).on_hover_text(f.mime_names().collect::<Vec<_>>().join("\n"));
-                    ui.add(egui::Label::new(egui::RichText::new(&shown).color(weak).small()).truncate())
-                        .on_hover_text(exts.join(" "));
-                });
-                cell(ui, widths[1], &mut |ui| {
-                    let mut thumbs = self.edit.thumbnails(f);
-                    let r = ui.add_enabled(f.can_thumbnail(), widgets::CheckBox::new(&mut thumbs, "Thumbnails"));
-                    if r.changed() {
-                        self.edit.set_thumbnails(f, thumbs);
-                    }
-                });
-                cell(ui, widths[2], &mut |ui| {
-                    let mut default = self.edit.open_by_default(f);
-                    if ui.add(widgets::CheckBox::new(&mut default, "Open by default")).changed() {
-                        self.edit.set_open_by_default(f, default);
-                    }
-                });
-                cell(ui, widths[3], &mut |ui| {
+        let rows = egui::ScrollArea::both().id_salt(("file-type-rows", category)).auto_shrink([false, false]);
+        rows.show(ui, |ui| {
+            let widths = column_widths(ui.available_width() - 4.0 * ui.spacing().item_spacing.x);
+            for (i, f) in formats.iter().enumerate() {
+                let status = self.status(f);
+                let thumbs_by = status.and_then(|s| s.thumbnails_by.clone()).unwrap_or_else(|| "nothing".into());
+                let opens_with = status.and_then(|s| s.opens_with.clone()).unwrap_or_else(|| "nothing".into());
+                let notes: Vec<String> = status.map(|s| s.notes.clone()).unwrap_or_default();
+                let rivals: Vec<String> = status.map(|s| s.kde_rivals.clone()).unwrap_or_default();
+                let exts: Vec<String> = f
+                    .extensions()
+                    .iter()
+                    .chain(f.by_content.iter())
+                    .map(|e| format!(".{e}"))
+                    .chain(f.mime.iter().flat_map(|m| m.patterns.iter().map(|p| p.to_string())))
+                    .collect();
+                let mut shown = exts.iter().take(5).cloned().collect::<Vec<_>>().join(" ");
+                if exts.len() > 5 {
+                    shown.push_str(&format!(" +{}", exts.len() - 5));
+                }
+                let background = ui.painter().add(egui::Shape::Noop);
+                let cell = |ui: &mut egui::Ui, width: f32, add: &mut dyn FnMut(&mut egui::Ui)| {
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(width, row),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.set_min_width(width);
+                            add(ui);
+                        },
+                    );
+                };
+                let response = ui.horizontal(|ui| {
+                    cell(ui, widths[0], &mut |ui| {
+                        // The name and its extensions as one label, cut
+                        // together when too long for the column so the
+                        // switches stay in line; the tooltip has them whole.
+                        let mut job = egui::text::LayoutJob::default();
+                        let (font, align) = (egui::FontSelection::Default, egui::Align::Center);
+                        egui::RichText::new(f.name).append_to(&mut job, ui.style(), font.clone(), align);
+                        egui::RichText::new(format!("  {shown}")).color(weak).small().append_to(
+                            &mut job,
+                            ui.style(),
+                            font,
+                            align,
+                        );
+                        let mime = f.mime_names().collect::<Vec<_>>().join("\n");
+                        ui.add(egui::Label::new(job).truncate()).on_hover_text(format!(
+                            "{}\n{}\n{mime}",
+                            f.name,
+                            exts.join(" ")
+                        ));
+                    });
+                    cell(ui, widths[1], &mut |ui| {
+                        let mut thumbs = self.edit.thumbnails(f);
+                        let r = ui.add_enabled(f.can_thumbnail(), widgets::CheckBox::new(&mut thumbs, "Thumbnails"));
+                        if r.changed() {
+                            self.edit.set_thumbnails(f, thumbs);
+                        }
+                    });
+                    cell(ui, widths[2], &mut |ui| {
+                        let mut default = self.edit.open_by_default(f);
+                        if ui.add(widgets::CheckBox::new(&mut default, "Open by default")).changed() {
+                            self.edit.set_open_by_default(f, default);
+                        }
+                    });
+                    cell(ui, widths[3], &mut |ui| {
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(format!("Thumbnails by {thumbs_by}")).color(weak))
+                                .truncate(),
+                        );
+                    });
                     ui.add(
-                        egui::Label::new(egui::RichText::new(format!("Thumbnails by {thumbs_by}")).color(weak))
+                        egui::Label::new(egui::RichText::new(format!("Opens with {opens_with}")).color(weak))
                             .truncate(),
                     );
                 });
-                ui.add(
-                    egui::Label::new(egui::RichText::new(format!("Opens with {opens_with}")).color(weak)).truncate(),
-                );
-            });
-            // Notes and the extra KDE choice, under the format.
-            if !notes.is_empty() || (!rivals.is_empty() && self.edit.thumbnails(f)) {
-                ui.indent(("notes", f.id), |ui| {
-                    for n in &notes {
-                        ui.label(egui::RichText::new(n).color(p.neutral).small());
-                    }
-                    if !rivals.is_empty() && self.edit.thumbnails(f) {
-                        let mut replace = self.edit.replace_kde_previews.get(f.id).copied().unwrap_or(false);
-                        let text =
-                            format!("Use Slerp's thumbnails instead of KDE's {} in Dolphin", rivals.join(" and "));
-                        if ui
-                            .add(widgets::CheckBox::new(&mut replace, text))
-                            .on_hover_text(
-                                "Switches KDE's plugin off in Dolphin's preview settings: Dolphin then previews \
-                                 none of the other types it handles either, unless Slerp's thumbnails are on for them",
-                            )
-                            .changed()
-                        {
-                            self.edit.set_replace_kde_previews(f, replace);
+                // Notes and the extra KDE choice, under the format.
+                if !notes.is_empty() || (!rivals.is_empty() && self.edit.thumbnails(f)) {
+                    ui.indent(("notes", f.id), |ui| {
+                        for n in &notes {
+                            ui.label(egui::RichText::new(n).color(p.neutral).small());
                         }
-                    }
-                });
+                        if !rivals.is_empty() && self.edit.thumbnails(f) {
+                            let mut replace = self.edit.replace_kde_previews.get(f.id).copied().unwrap_or(false);
+                            let text =
+                                format!("Use Slerp's thumbnails instead of KDE's {} in Dolphin", rivals.join(" and "));
+                            if ui
+                                .add(widgets::CheckBox::new(&mut replace, text))
+                                .on_hover_text(
+                                    "Switches KDE's plugin off in Dolphin's preview settings: Dolphin then previews \
+                                 none of the other types it handles either, unless Slerp's thumbnails are on for them",
+                                )
+                                .changed()
+                            {
+                                self.edit.set_replace_kde_previews(f, replace);
+                            }
+                        }
+                    });
+                }
+                if i % 2 == 1 {
+                    let rect = response.response.rect.expand2(egui::vec2(4.0, 1.0));
+                    ui.painter().set(background, egui::Shape::rect_filled(rect, 2.0, p.alternate_row));
+                }
             }
-            if i % 2 == 1 {
-                let rect = response.response.rect.expand2(egui::vec2(4.0, 1.0));
-                ui.painter().set(background, egui::Shape::rect_filled(rect, 2.0, p.alternate_row));
-            }
-        }
+        });
     }
 
     fn apply(&mut self) {

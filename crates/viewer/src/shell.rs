@@ -12,13 +12,16 @@
 //! without a lock, so it asks this thread to make the changes between their
 //! calls ([`env_channel`]).
 //!
-//! The viewer has one window and one egui viewport; dialogs are egui
-//! windows inside it.
+//! The viewer has a main window and one egui context.  Dialogs are egui
+//! windows inside the main window, but a page too big for that asks egui
+//! for a window of its own (`Context::show_viewport_deferred`), which this
+//! file opens, feeds and draws as a [`Child`].
 
 use crate::ViewerError;
 use crate::app::Viewer;
 use crate::placeholder::{Placeholder, ViewInsets};
-use egui::{ViewportId, ViewportInfo};
+use egui::viewport::{DeferredViewportUiCallback, ViewportOutput};
+use egui::{OrderedViewportIdMap, ViewportId, ViewportIdMap, ViewportIdSet, ViewportInfo};
 use egui_winit::{ActionRequested, accesskit_winit};
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle};
 use slerp_render::{EnvChanges, EnvKeeper, Gpu};
@@ -39,9 +42,9 @@ use winit::window::{Window, WindowId};
 /// What wakes the event loop.
 #[derive(Debug)]
 pub enum UserEvent {
-    /// egui wants a frame at `when` (its repaint callback), unless frame
-    /// `pass` has already been drawn since.
-    Repaint { when: Instant, pass: u64 },
+    /// egui wants a frame of `viewport` at `when` (its repaint callback),
+    /// unless frame `pass` has already been drawn since.
+    Repaint { when: Instant, pass: u64, viewport: ViewportId },
     /// Another thread has something for the window: the GPU, the theme, or
     /// a change to the environment.
     Wake,
@@ -241,8 +244,13 @@ pub struct Shell<'a> {
     /// viewer is made.
     painter: Option<(egui_wgpu::winit::Painter, Arc<Gpu>)>,
     running: Option<Running>,
-    /// When egui next wants a frame.
-    repaint_at: Option<Instant>,
+    /// When egui next wants a frame of each window.
+    repaint_at: ViewportIdMap<Instant>,
+    /// The windows of their own that egui has been asked for.
+    children: ViewportIdMap<Child>,
+    /// The ones the window system wouldn't open, so as not to ask again each
+    /// frame.  They are forgotten once the viewer stops showing them.
+    refused: ViewportIdSet,
     /// Screenshots and clipboard actions egui asked for, for the next paint.
     actions: Vec<ActionRequested>,
     /// Whether the window is in a live resize (macOS presents differently
@@ -263,17 +271,36 @@ struct Running {
     frame: Frame,
 }
 
+/// A window of its own that the viewer asked egui for.  It shares the main
+/// window's egui context and painter, so the theme and textures are the
+/// same, but draws at its own pace: its frames don't redraw the main window
+/// or the other way round.
+struct Child {
+    window: Arc<Window>,
+    input: egui_winit::State,
+    info: ViewportInfo,
+    /// Draws the window's contents, as the viewer last gave it.
+    ui: Arc<DeferredViewportUiCallback>,
+    /// Clipboard requests from its commands, for its next frame's input.
+    actions: Vec<ActionRequested>,
+    shown: bool,
+    resizing: bool,
+}
+
 impl<'a> Shell<'a> {
     pub fn new(opening: Opening<'a>, proxy: EventLoopProxy<UserEvent>) -> Shell<'a> {
         let ctx = egui::Context::default();
-        // One window: anything that would be a window of its own (none
-        // is) shows as an egui window inside it.
-        ctx.set_embed_viewports(true);
+        // Deferred viewports become windows of their own (`Child`).
+        ctx.set_embed_viewports(false);
         ctx.options_mut(|o| o.max_passes = std::num::NonZeroUsize::new(2).expect("2 is not zero"));
         let repaint = proxy.clone();
         ctx.set_request_repaint_callback(move |info| {
             let when = Instant::now() + info.delay;
-            let _ = repaint.send_event(UserEvent::Repaint { when, pass: info.current_cumulative_pass_nr });
+            let _ = repaint.send_event(UserEvent::Repaint {
+                when,
+                pass: info.current_cumulative_pass_nr,
+                viewport: info.viewport_id,
+            });
         });
         Shell {
             ctx,
@@ -295,7 +322,9 @@ impl<'a> Shell<'a> {
             placeholder: None,
             painter: None,
             running: None,
-            repaint_at: None,
+            repaint_at: ViewportIdMap::default(),
+            children: ViewportIdMap::default(),
+            refused: ViewportIdSet::default(),
             actions: Vec::new(),
             resizing: false,
             closing: false,
@@ -508,6 +537,10 @@ impl<'a> Shell<'a> {
         if let Some(window) = &self.window {
             window.set_visible(false);
         }
+        for child in self.children.values() {
+            child.window.set_visible(false);
+        }
+        self.children.clear();
         self.running = None;
         self.painter = None;
         self.placeholder = None;
@@ -558,7 +591,7 @@ impl<'a> Shell<'a> {
         // 1. Input.
         egui_winit::update_viewport_info(&mut self.info, &self.ctx, &window, false);
         let mut raw = input.take_egui_input(&window);
-        raw.viewports = std::iter::once((ViewportId::ROOT, self.info.clone())).collect();
+        raw.viewports = viewport_infos(&self.info, &self.children);
         running.painter.handle_screenshots(&mut raw.events);
         running.viewer.raw_input_hook(&self.ctx, &mut raw);
 
@@ -606,18 +639,7 @@ impl<'a> Shell<'a> {
             self.shown = true;
             window.set_visible(true);
         }
-        for action in self.actions.drain(..) {
-            let event = match action {
-                ActionRequested::Cut => egui::Event::Cut,
-                ActionRequested::Copy => egui::Event::Copy,
-                ActionRequested::Paste => match input.clipboard_text().map(|t| t.replace("\r\n", "\n")) {
-                    Some(text) if !text.is_empty() => egui::Event::Paste(text),
-                    _ => continue,
-                },
-                ActionRequested::Screenshot(_) => continue,
-            };
-            input.egui_input_mut().events.push(event);
-        }
+        deliver_actions(&mut self.actions, input);
         if close {
             // Closed at the start of the loop's next turn: winit destroys a
             // dropped Wayland window when it next handles its requests, and
@@ -627,6 +649,7 @@ impl<'a> Shell<'a> {
             let _ = self.proxy.send_event(UserEvent::Wake);
             return;
         }
+        self.sync_children(event_loop, &output.viewport_output);
         // A minimised window would otherwise spin (as eframe notes for
         // macOS and Windows).
         if window.is_minimized() == Some(true) {
@@ -634,12 +657,176 @@ impl<'a> Shell<'a> {
         }
     }
 
-    fn accesskit(&mut self, event: accesskit_winit::Event) {
-        let (Some(input), Some(window)) = (&mut self.input, &self.window) else { return };
-        // An event for a window a warm viewer closed before this one.
-        if event.window_id != window.id() {
+    /// Brings the child windows in line with what egui's last pass asked
+    /// for: lets go of those the viewer no longer shows, opens the new ones
+    /// and draws their first pictures, and passes on commands.
+    fn sync_children(&mut self, event_loop: &ActiveEventLoop, outputs: &OrderedViewportIdMap<ViewportOutput>) {
+        if self.children.is_empty() && outputs.len() == 1 {
             return;
         }
+        // 1. The ones no longer shown.  The painter's surface holds on to
+        //    the window too.
+        let before = self.children.len();
+        self.children.retain(|id, _| outputs.contains_key(id));
+        self.refused.retain(|id| outputs.contains_key(id));
+        if self.children.len() != before
+            && let Some(r) = &mut self.running
+        {
+            r.painter.gc_viewports(&outputs.keys().copied().collect());
+        }
+        // 2. The new ones, and what egui asked of each.
+        let mut opened = Vec::new();
+        for (&id, output) in outputs {
+            let Some(ui) = output.viewport_ui_cb.clone().filter(|_| id != ViewportId::ROOT) else { continue };
+            if !self.children.contains_key(&id) && !self.refused.contains(&id) {
+                match self.open_child(event_loop, id, output, ui.clone()) {
+                    Ok(child) => {
+                        self.children.insert(id, child);
+                        opened.push(id);
+                    }
+                    Err(e) => {
+                        eprintln!("slerp view: couldn't open a window: {e}");
+                        self.refused.insert(id);
+                    }
+                }
+            }
+            if let Some(child) = self.children.get_mut(&id) {
+                child.ui = ui;
+                let commands = output.commands.clone();
+                egui_winit::process_viewport_commands(
+                    &self.ctx,
+                    &mut child.info,
+                    commands,
+                    &child.window,
+                    &mut child.actions,
+                );
+            }
+        }
+        // 3. Drawn at once, since a hidden window may never be asked to
+        //    (see `redraw`).
+        for id in opened {
+            self.child_frame(event_loop, id);
+        }
+    }
+
+    /// Opens a child window, hidden until it has a picture (see `open`).
+    /// It shares the main window's application id, so the desktop treats
+    /// the two as one program.
+    fn open_child(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        id: ViewportId,
+        output: &ViewportOutput,
+        ui: Arc<DeferredViewportUiCallback>,
+    ) -> Result<Child, ViewerError> {
+        let running = self.running.as_mut().ok_or_else(|| ViewerError::Window("no painter yet".into()))?;
+        let mut builder = fit_to_screen(output.builder.clone(), event_loop).with_visible(false);
+        builder.app_id.clone_from(&self.builder.app_id);
+        let window = egui_winit::create_window(&self.ctx, event_loop, &builder)
+            .map_err(|e| ViewerError::Window(e.to_string()))?;
+        #[cfg(windows)]
+        set_title_bar_icon(&window);
+        let window = Arc::new(window);
+        let mut input = egui_winit::State::new(
+            self.ctx.clone(),
+            id,
+            event_loop,
+            Some(window.scale_factor() as f32),
+            event_loop.system_theme(),
+            running.painter.max_texture_side(),
+        );
+        input.init_accesskit(event_loop, &window, self.proxy.clone());
+        let mut info = ViewportInfo::default();
+        egui_winit::update_viewport_info(&mut info, &self.ctx, &window, true);
+        pollster::block_on(running.painter.set_window(id, Some(window.clone())))
+            .map_err(|e| ViewerError::Window(e.to_string()))?;
+        Ok(Child { window, input, info, ui, actions: Vec::new(), shown: false, resizing: false })
+    }
+
+    /// One egui frame of a child window, painted.
+    fn child_frame(&mut self, event_loop: &ActiveEventLoop, id: ViewportId) {
+        if self.closing {
+            return;
+        }
+        let Some(child) = self.children.get_mut(&id) else { return };
+        egui_winit::update_viewport_info(&mut child.info, &self.ctx, &child.window, false);
+        let viewports = viewport_infos(&self.info, &self.children);
+        let (Some(running), Some(child)) = (&mut self.running, self.children.get_mut(&id)) else { return };
+
+        // 1. Input.
+        deliver_actions(&mut child.actions, &mut child.input);
+        let mut raw = child.input.take_egui_input(&child.window);
+        raw.viewports = viewports;
+
+        // 2. The window's contents.
+        let ui = child.ui.clone();
+        let output = self.ctx.run_ui(raw, |root| ui(root));
+        child.info.events.clear();
+        child.input.handle_platform_output_with_event_loop(&child.window, event_loop, output.platform_output);
+
+        // 3. Paint.
+        let primitives = self.ctx.tessellate(output.shapes, output.pixels_per_point);
+        let clear = self.ctx.global_style().visuals.panel_fill.to_normalized_gamma_f32();
+        running.painter.paint_and_update_textures(
+            id,
+            output.pixels_per_point,
+            clear,
+            &primitives,
+            &output.textures_delta,
+            Vec::new(),
+            &child.window,
+        );
+        if !child.shown {
+            child.shown = true;
+            child.window.set_visible(true);
+            // X11 and Windows drop a picture drawn into a hidden window.
+            child.window.request_redraw();
+        }
+
+        // 4. What the frame asked for.
+        self.sync_children(event_loop, &output.viewport_output);
+    }
+
+    /// An event for a child window.  One for a window that has just closed
+    /// finds no child and is dropped.
+    fn child_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: &WindowEvent) {
+        let Some((&viewport, child)) = self.children.iter_mut().find(|(_, c)| c.window.id() == id) else { return };
+        if let Some(r) = &mut self.running {
+            note_resize(&mut r.painter, viewport, &mut child.resizing, event);
+        }
+        match event {
+            WindowEvent::RedrawRequested => return self.child_frame(event_loop, viewport),
+            // Asks the window's contents, which end the window through the
+            // viewer.
+            WindowEvent::CloseRequested => {
+                child.info.events.push(egui::ViewportEvent::Close);
+                child.window.request_redraw();
+                return;
+            }
+            _ => {}
+        }
+        let response = child.input.on_window_event(&child.window, event);
+        let resized = matches!(event, WindowEvent::Resized(_));
+        if resized && cfg!(windows) {
+            // As for the main window (see `window_event`).
+            self.child_frame(event_loop, viewport);
+        } else if response.repaint || resized {
+            child.window.request_redraw();
+        }
+    }
+
+    fn accesskit(&mut self, event: accesskit_winit::Event) {
+        let (input, window) = match self.children.values_mut().find(|c| c.window.id() == event.window_id) {
+            Some(child) => (&mut child.input, &child.window),
+            None => {
+                let (Some(input), Some(window)) = (&mut self.input, &self.window) else { return };
+                // An event for a window a warm viewer closed before this one.
+                if event.window_id != window.id() {
+                    return;
+                }
+                (input, window)
+            }
+        };
         match event.window_event {
             accesskit_winit::WindowEvent::InitialTreeRequested => {
                 self.ctx.enable_accesskit();
@@ -651,6 +838,54 @@ impl<'a> Shell<'a> {
             }
             accesskit_winit::WindowEvent::AccessibilityDeactivated => self.ctx.disable_accesskit(),
         }
+    }
+}
+
+/// What egui is told about every window.
+fn viewport_infos(main: &ViewportInfo, children: &ViewportIdMap<Child>) -> ViewportIdMap<ViewportInfo> {
+    let children = children.iter().map(|(id, c)| (*id, c.info.clone()));
+    children.chain([(ViewportId::ROOT, main.clone())]).collect()
+}
+
+/// Hands egui's clipboard requests back to it as input.  Screenshots are
+/// taken while painting.
+fn deliver_actions(actions: &mut Vec<ActionRequested>, input: &mut egui_winit::State) {
+    for action in actions.drain(..) {
+        let event = match action {
+            ActionRequested::Cut => egui::Event::Cut,
+            ActionRequested::Copy => egui::Event::Copy,
+            ActionRequested::Paste => match input.clipboard_text().map(|t| t.replace("\r\n", "\n")) {
+                Some(text) if !text.is_empty() => egui::Event::Paste(text),
+                _ => continue,
+            },
+            ActionRequested::Screenshot(_) => continue,
+        };
+        input.egui_input_mut().events.push(event);
+    }
+}
+
+/// Tells the painter a window's new size and when a live resize starts and
+/// ends (macOS presents differently meanwhile).
+fn note_resize(
+    painter: &mut egui_wgpu::winit::Painter,
+    viewport: ViewportId,
+    resizing: &mut bool,
+    event: &WindowEvent,
+) {
+    let keeps_resizing = matches!(event, WindowEvent::Resized(_))
+        || (cfg!(target_os = "macos") && matches!(event, WindowEvent::Moved(_)));
+    if *resizing && !keeps_resizing {
+        *resizing = false;
+        painter.on_window_resize_state_change(viewport, false);
+    }
+    if let WindowEvent::Resized(size) = event
+        && let (Some(w), Some(h)) = (std::num::NonZeroU32::new(size.width), std::num::NonZeroU32::new(size.height))
+    {
+        if !*resizing {
+            *resizing = true;
+            painter.on_window_resize_state_change(viewport, true);
+        }
+        painter.on_window_resized(viewport, w, h);
     }
 }
 
@@ -707,11 +942,13 @@ impl ApplicationHandler<UserEvent> for Shell<'_> {
             return self.close(event_loop);
         }
         self.serve_env();
-        if let Some(at) = self.repaint_at
-            && Instant::now() >= at
-        {
-            self.repaint_at = None;
-            if let Some(w) = &self.window {
+        let now = Instant::now();
+        let due: Vec<ViewportId> = self.repaint_at.iter().filter(|(_, at)| now >= **at).map(|(id, _)| *id).collect();
+        for id in due {
+            self.repaint_at.remove(&id);
+            let window =
+                if id == ViewportId::ROOT { self.window.as_ref() } else { self.children.get(&id).map(|c| &c.window) };
+            if let Some(w) = window {
                 w.request_redraw();
             }
         }
@@ -731,11 +968,11 @@ impl ApplicationHandler<UserEvent> for Shell<'_> {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
         match event {
             UserEvent::Wake => self.progress(event_loop),
-            UserEvent::Repaint { when, pass } => {
+            UserEvent::Repaint { when, pass, viewport } => {
                 // A request from before the last frame is out of date.
-                let now = self.ctx.cumulative_pass_nr_for(ViewportId::ROOT);
+                let now = self.ctx.cumulative_pass_nr_for(viewport);
                 if now == pass || now == pass + 1 {
-                    self.repaint_at = Some(self.repaint_at.map_or(when, |t| t.min(when)));
+                    self.repaint_at.entry(viewport).and_modify(|t| *t = (*t).min(when)).or_insert(when);
                 }
             }
             UserEvent::AccessKit(e) => self.accesskit(e),
@@ -750,13 +987,11 @@ impl ApplicationHandler<UserEvent> for Shell<'_> {
             return;
         }
         let Some(window) = self.window.clone() else { return };
-        let keeps_resizing = matches!(event, WindowEvent::Resized(_))
-            || (cfg!(target_os = "macos") && matches!(event, WindowEvent::Moved(_)));
-        if self.resizing && !keeps_resizing {
-            self.resizing = false;
-            if let Some(r) = &mut self.running {
-                r.painter.on_window_resize_state_change(ViewportId::ROOT, false);
-            }
+        if id != window.id() {
+            return self.child_event(event_loop, id, &event);
+        }
+        if let Some(r) = &mut self.running {
+            note_resize(&mut r.painter, ViewportId::ROOT, &mut self.resizing, &event);
         }
         match &event {
             WindowEvent::RedrawRequested => {
@@ -770,18 +1005,6 @@ impl ApplicationHandler<UserEvent> for Shell<'_> {
             WindowEvent::CloseRequested => {
                 drop(window);
                 return self.close(event_loop);
-            }
-            WindowEvent::Resized(size) => {
-                if let Some(r) = &mut self.running
-                    && let (Some(w), Some(h)) =
-                        (std::num::NonZeroU32::new(size.width), std::num::NonZeroU32::new(size.height))
-                {
-                    if !self.resizing {
-                        self.resizing = true;
-                        r.painter.on_window_resize_state_change(ViewportId::ROOT, true);
-                    }
-                    r.painter.on_window_resized(ViewportId::ROOT, w, h);
-                }
             }
             _ => {}
         }
@@ -810,7 +1033,7 @@ impl ApplicationHandler<UserEvent> for Shell<'_> {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        event_loop.set_control_flow(match (self.ending, self.repaint_at) {
+        event_loop.set_control_flow(match (self.ending, self.repaint_at.values().min().copied()) {
             (Some((_, deadline)), _) | (None, Some(deadline)) => ControlFlow::WaitUntil(deadline),
             (None, None) => ControlFlow::Wait,
         });
