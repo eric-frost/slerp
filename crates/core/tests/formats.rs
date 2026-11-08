@@ -42,7 +42,7 @@ fn sniffed_formats_agree_with_the_table() {
         let by_name = slerp_core::formats::by_file_name(&name);
         let Some(format) = kind.format(path) else {
             // Files read only when opened by name, under names no format
-            // claims (Spectrum `.scr` screens, TexturePacker's `.json`).
+            // claims (TexturePacker's `.json`).
             assert!(by_name.is_empty(), "{}: {kind:?} has no format", path.display());
             continue;
         };

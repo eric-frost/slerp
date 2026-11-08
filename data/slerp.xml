@@ -970,6 +970,20 @@
     <glob pattern="*.srs"/>
   </mime-type>
 
+  <!-- ZX Spectrum and Amstrad CPC screen dumps are .scr, as Windows
+       screensavers are, and are known only by their size, which no magic
+       can test: the types have no glob and no magic, so nothing is claimed
+       by name, and only the viewer, told the name, reads them. -->
+  <mime-type type="image/x-zx-spectrum-screen">
+    <comment>ZX Spectrum screen</comment>
+    <generic-icon name="image-x-generic"/>
+  </mime-type>
+
+  <mime-type type="image/x-amstrad-cpc-screen">
+    <comment>Amstrad CPC screen</comment>
+    <generic-icon name="image-x-generic"/>
+  </mime-type>
+
   <mime-type type="image/x-bbc-screen">
     <comment>BBC Micro screen dump</comment>
     <generic-icon name="image-x-generic"/>

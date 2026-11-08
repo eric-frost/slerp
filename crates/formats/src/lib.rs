@@ -217,7 +217,8 @@ pub enum Thumbs {
     /// Only when the user turns them on: the desktops already make good
     /// ones (ordinary pictures).
     Off,
-    /// Never: there is nothing to draw (VRM animations).
+    /// Never: there is nothing to draw (VRM animations), or file managers
+    /// can't recognise the files (ZX Spectrum and Amstrad CPC screens).
     Never,
 }
 

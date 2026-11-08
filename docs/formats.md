@@ -1,7 +1,7 @@
 # Formats
 
 <!-- format-list: intro -->
-Slerp reads the 204 formats below, in 16 categories.  Each category starts with a table of its formats, generated from the format table (`crates/formats/src/table.rs`) by `tools/format-list`, and goes on to say what each reader covers and what it leaves out.  `slerp formats` prints the same table, and `slerp associate --list` shows what handles each format on this computer.
+Slerp reads the 206 formats below, in 16 categories.  Each category starts with a table of its formats, generated from the format table (`crates/formats/src/table.rs`) by `tools/format-list`, and goes on to say what each reader covers and what it leaves out.  `slerp formats` prints the same table, and `slerp associate --list` shows what handles each format on this computer.
 
 "Thumbnails" says whether Slerp makes file-manager thumbnails of the format unless the user changes it (171 formats).  They are off for ordinary pictures and documents the desktops already preview; `slerp associate --thumbnails on <format>` or the viewer's Settings, File Types switches them on.  Extensions in italics are only confirmed by looking inside the file, because unrelated files share them.
 
@@ -256,6 +256,8 @@ Maps made for GZDoom render with what GZDoom adds: sloped floors and ceilings (U
 | Commodore 64 Art Studio picture | `.art` `.aas` | on |
 | Commodore 64 Doodle picture | `.dd` `.jj` | on |
 | Commodore 64 hires bitmap | `.hir` `.hpi` `.ocp` | on |
+| ZX Spectrum screen | *`.scr`* | none |
+| Amstrad CPC screen | *`.scr`* | none |
 | MSX screen dump | `.sc2` `.sc5` `.sc6` `.sc7` `.sc8` `.sc12` `.sr5` `.sr6` `.sr7` `.sr8` `.sr12` `.s12` `.srs` | on |
 | Apple II hi-res picture | `.hgr` | on |
 | Apple II double hi-res picture | `.dhr` | on |

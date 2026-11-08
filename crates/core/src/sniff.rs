@@ -335,7 +335,7 @@ impl Kind {
     /// The format table's entry for a file of this kind at `path` (the name
     /// tells apart the few the loaders share, such as Godot scenes and
     /// resources), or `None` for files Slerp reads only when opened by name
-    /// (ZX Spectrum and Amstrad CPC screens) or by content alone.
+    /// (TexturePacker's `.json`) or by content alone.
     pub fn format(self, path: &Path) -> Option<&'static slerp_formats::Format> {
         let id = self.format_id(path)?;
         slerp_formats::by_id(id)
@@ -516,7 +516,8 @@ impl Kind {
                     "Doodle" => "c64-doodle",
                     _ => "c64-hires",
                 },
-                R::Spectrum | R::Cpc => return None,
+                R::Spectrum => "zx-spectrum",
+                R::Cpc => "amstrad-cpc",
                 R::Msx(_) => "msx",
                 R::AppleHires => "apple2-hires",
                 R::AppleDoubleHires => "apple2-double-hires",

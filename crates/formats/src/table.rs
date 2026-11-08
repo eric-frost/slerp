@@ -1171,6 +1171,31 @@ pub static FORMATS: &[Format] = &[
         mac: Mac::Import(&[uti("com.commodore.c64.hires")]),
         ..BASE
     },
+    // The two `.scr` screen dumps are known only by their size, which the
+    // MIME database can't test, and Windows screensavers are `.scr` too, so
+    // nothing is claimed by name: no glob, no Windows handler, no macOS type,
+    // and so no file-manager thumbnails.  The viewer opens them and steps to
+    // them in a folder.
+    Format {
+        id: "zx-spectrum",
+        name: "ZX Spectrum screen",
+        category: Retro,
+        mime: &[own("image/x-zx-spectrum-screen", &[])],
+        by_content: &["scr"],
+        thumbnails: Thumbs::Never,
+        open_with: false,
+        ..BASE
+    },
+    Format {
+        id: "amstrad-cpc",
+        name: "Amstrad CPC screen",
+        category: Retro,
+        mime: &[own("image/x-amstrad-cpc-screen", &[])],
+        by_content: &["scr"],
+        thumbnails: Thumbs::Never,
+        open_with: false,
+        ..BASE
+    },
     Format {
         id: "msx",
         name: "MSX screen dump",
