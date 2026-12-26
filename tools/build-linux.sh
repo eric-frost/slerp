@@ -19,7 +19,7 @@
 #   --no-qt      leave out the Qt plugin
 #   --no-build   package what an earlier run built, without building
 #
-# Needs Rust and Slerp's build dependencies (README.md, "From source"); the
+# Needs Rust and the Linux dependencies in docs/building.md.  The
 # plugin also needs cmake and qt6-base-dev; debs need cargo-deb
 # (`cargo install cargo-deb`) and dpkg-dev, rpms nfpm
 # (https://nfpm.goreleaser.com).  Environment:

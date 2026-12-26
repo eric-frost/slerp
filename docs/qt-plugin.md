@@ -1,11 +1,39 @@
-# The Qt image plugin
+# Qt 6 image plugin
 
-`qt/` holds a small C++ plugin for Qt 6 that lets Qt programs that read pictures through Qt's image plugins, such as Gwenview and Dolphin's Information panel, open Slerp's files.  Building and installing it is described in the [README](../README.md#the-qt-image-plugin); this page says how it behaves.  The timings below were measured on one Linux laptop with an RTX 5070 Ti.
+The optional `slerp-qt-plugin` package lets Gwenview and Dolphin's Information panel display Slerp files.  Dolphin's [folder thumbnails](getting-started.md#dolphin) work independently.
 
-- Textures and pictures no other Qt plugin reads (KTX2, KTX, ASTC, PVR, PKM, BLP, XNB, Quake sprites, Aseprite, Tiled and LDtk maps, FITS, XISF, DPX, Cineon, PAM, farbfeld and the retro computer formats) read as ordinary pictures at their own size (or the size the program asks for), with alpha.  Cubemaps read as a cross.  DDS, Radiance HDR, EXR, TGA, PSD and PNG stay with the plugins that already read them.
-- Heightmap-named PNGs have their own MIME type (`image/x-heightmap`, so Dolphin sends them to Slerp's thumbnailer), which Gwenview refuses unless some image plugin claims it.  The plugin claims it, and Gwenview then reads them with Qt's own PNG reader, as a plain PNG.
-- Models, point clouds, levels, scenes (Godot, Unity, Blender) and materials read as 36-frame animations of one turn, 512 pixels square unless the program asks for another size.  Each frame is the thumbnail of the model turned by that much: same lighting, same framing.  Materials turn on a ball, even when they ship a preview picture.
-- Qt asks every image plugin about every picture it opens, so the plugin's checks are a comparison of the file's extension with its own and, only when nothing else recognised a file, a look at its first bytes for strong signatures.  Reading 1000 small PNGs and JPEGs takes the same time with and without it (about 0.73 s); opening each costs about 1.5 microseconds more.
-- A model's first read is one picture: its thumbnail from the freedesktop thumbnail cache, or the first frame alone from the helper (20-140 ms).  Programs that want one picture, such as thumbnail generators, stop there.  The turntable (80-340 ms in all) is fetched only when a second frame is read, on a thread of its own, and a GUI thread is handed the first picture again until it arrives, so Dolphin's Information panel shows the thumbnail and then the model starts turning, without Dolphin ever waiting.  Other threads wait for the real frames.
-- Anything that goes wrong (no helper, a broken file, the helper killed) is meant to give no picture or an animation that stops, within 2.5 s at worst, rather than a crash or a hang.  The helper is started through `posix_spawn` and a shell, so nothing forks inside the program that loaded the plugin.
-- `qt/tests/check.cpp` builds `slerp-qt-check`, which tests the plugin from outside: `selftest` (format table, content checks, the protocol client against a misbehaving fake helper), `read` and `movie` (as Gwenview and Dolphin read files), and `bench` (ordinary images with and without the plugin).  `QT_PLUGIN_PATH=local/target-qt/plugins` loads the plugin from the build tree, and `QT_LOGGING_RULES=slerp.qimage.debug=true` says why a read failed.
+## Installation
+
+Install the plugin package for the same Slerp version, distribution and processor as the [main Linux package](getting-started.md#linux).  Use the same package manager with the plugin filename.  Restart Dolphin and Gwenview.
+
+## Previews
+
+| File | Display |
+|---|---|
+| KTX2, KTX, ASTC, PVR and other textures | Full-size image with transparency.  Cube maps appear as a cross. |
+| Aseprite, Tiled, LDtk, FITS, XISF and other supported images | A still image at the requested size |
+| 3D models, scenes, levels, point clouds and materials | A 36-frame rotation in applications that support animation.  Materials appear on a sphere. |
+
+The plugin leaves formats such as DDS, HDR, OpenEXR, TGA and PSD to existing Qt plugins.  A PNG heightmap opens as a regular PNG.  The plugin respects the thumbnail choices in [File Types](settings.md#file-types).
+
+The first frame comes from the thumbnail cache or Slerp's helper.  A request for a second frame starts the full rotation.  Applications that request only one frame receive a still image.
+
+## Building the plugin
+
+Install CMake, a C++ compiler and the Qt 6 development files.  On Debian and Ubuntu, the packages include `qt6-base-dev` and `libgl-dev`.  Run these commands from the repository root.  Adjust `SLERP_EXECUTABLE` to the installed path.
+
+```sh
+cmake -S qt -B build-qt -DCMAKE_BUILD_TYPE=Release \
+  -DSLERP_EXECUTABLE=/usr/local/bin/slerp
+cmake --build build-qt --target slerp_qimage
+sudo cp build-qt/plugins/imageformats/slerp_qimage.so \
+  "$(qtpaths6 --query QT_INSTALL_PLUGINS)/imageformats/"
+```
+
+Qt loads the plugin from its own image formats directory.  On Ubuntu 22.04, `qtpaths6` may be in `/usr/lib/qt6/bin`.  Restart applications after installing the plugin.
+
+## Testing
+
+[The test program](../qt/tests/check.cpp) supports `selftest`, `read`, `movie` and `bench`.  Set `QT_PLUGIN_PATH=build-qt/plugins` to test the build directory.  Set `QT_LOGGING_RULES=slerp.qimage.debug=true` to log read failures.
+
+[Building Slerp](building.md) | [README](../README.md)

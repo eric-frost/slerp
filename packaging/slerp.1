@@ -1,194 +1,207 @@
-.TH SLERP 1 "October 2026" "slerp 0.1.0" "User Commands"
+.TH SLERP 1 "December 26, 2026" "Slerp" "User Commands"
 .SH NAME
-slerp \- thumbnailer and viewer for 3D models, textures, game assets and other graphics
+slerp \- display and convert graphics files and generate thumbnails
 .SH SYNOPSIS
 .B slerp
 .RI [ FILE ]
 .br
 .B slerp view
 .RI [ FILE ]
+.RB [ \-\-class
+.IR NAME ]
+.br
+.B slerp info
+.I FILE
+.RB [ \-\-part
+.IR NAME ]
 .br
 .B slerp thumbnail
-.I SIZE INPUT OUTPUT
+.I SIZE INPUT OUTPUT.png
 .br
 .B slerp render
+.I INPUT OUTPUT.png
 .RB [ \-\-size
 .IR N ]
 .RB [ \-\-state
-.IR STATE ]
+.IR FILE ]
 .RB [ \-\-content ]
-.I INPUT OUTPUT
-.br
-.B slerp info
-.RB [ \-\-part
-.IR PART ]
-.I FILE
 .br
 .B slerp convert
-.RB [ \-\-part
-.IR PART ]
-.RB [ \-\-centre ]
-.RB [ \-\-png ]
 .I INPUT OUTPUT
+.RB [ \-\-part
+.IR NAME ]
+.RB [ \-\-centre ]
+.RB [ \-\-pictures
+.IR MODE ]
+.RB [ \-\-ktx2
+.IR CODEC ]
 .br
 .B slerp contents list
 .I FILE
+.RB [ \-\-flat ]
 .br
 .B slerp contents extract
 .I FILE
 .RI [ ITEM ...]
 .B \-\-out
 .I DIR
-.RB [ \-\-format
-.IR FORMAT ]
-.RB [ \-\-centre ]
-.RB [ \-\-skeleton\-only ]
-.RB [ \-\-force ]
+.RI [ OPTIONS ]
 .br
 .B slerp associate
 .RI [ OPTIONS ]
 .br
 .B slerp formats
+.RI [ OPTIONS ]
 .br
 .B slerp helper
 .SH DESCRIPTION
-Slerp makes file-manager thumbnails of the files desktops show as generic
-icons, and opens them in a viewer: GPU textures (KTX2, DDS, ASTC), 3D models
-(glTF, FBX, OBJ, USD, Blender, SketchUp, Maya and many more), Gaussian splats,
-point clouds, materials, Quake and Doom levels, 2D game formats, CAD drawings,
-documents, and scientific, medical and retro images.
+Slerp opens 3D models, textures, game files and images.
+It can also generate file manager thumbnails, render PNG images and
+extract individual items from a file.
+Use
 .B slerp formats
-lists every format it reads.
+to list supported formats.
+.SH EXAMPLES
+Inspect a model, render one frame and extract a named animation.
 .PP
-File managers run
-.B slerp thumbnail
-through the freedesktop thumbnailer file
-.IR /usr/share/thumbnailers/slerp.thumbnailer .
-The first thumbnail that needs a GPU starts
-.BR "slerp helper" ,
-which keeps the GPU loaded for later thumbnails and exits after two idle
-minutes.
+.nf
+slerp info RobotExpressive.glb
+slerp render RobotExpressive.glb robot.png \-\-size 800
+slerp contents list RobotExpressive.glb
+slerp contents extract RobotExpressive.glb Animations/Dance \-\-out clips
+.fi
 .SH COMMANDS
 .TP
-.BR view " [\fIFILE\fR]"
-Opens the viewer, on
-.I FILE
-when given.  With no command at all,
-.B slerp
-.I FILE
-does the same.  A viewer that stayed loaded after its window closed opens the
-file at once.  F1 in the viewer lists its keyboard shortcuts.
+.B view
+Open a file in the viewer.  The command name is optional.
+Press F1 for keyboard shortcuts.
 .TP
-.B thumbnail \fISIZE INPUT OUTPUT\fR
-Writes a PNG thumbnail of
-.I INPUT
-no larger than
-.I SIZE
-pixels to
-.IR OUTPUT .
-.TP
-.B render \fIINPUT OUTPUT\fR
-Renders one frame offscreen to a PNG,
-.B \-\-size
-pixels across (512 by default).
-.B \-\-state
-replays a view state the viewer copied with Ctrl+Shift+C (camera, clip and
-time, morphs, overlays).  Without a state, a file that carries a picture of
-itself gives that picture, unless
-.B \-\-content
-is given.
-.TP
-.B info \fIFILE\fR
-Prints what a file holds.
+.B info
+Print file properties.
+Use
 .B \-\-part
-picks one part of a file that holds several, such as a WAD's map.
+to select an item such as MAP07 in a Doom WAD.
 .TP
-.B convert \fIINPUT OUTPUT\fR
-Converts any 3D file Slerp opens to GLB.
+.B thumbnail
+Write a PNG no larger than
+.I SIZE
+pixels on either side.
+.TP
+.B render
+Write one frame as a PNG.  The default size is 512 pixels.
+Use
+.B \-\-state
+with a JSONC file saved from the viewer's Copy View State command.
+Without a state, Slerp can use an embedded preview.
+Use
+.B \-\-content
+to render the file contents instead.
+.TP
+.B convert
+Select the output format by filename extension.
+Use GLB, OBJ, STL or PLY for 3D scenes.
+Use PNG, JPEG, WebP, OpenEXR, Radiance HDR, KTX2 or DDS for compatible images.
+An existing output file is replaced.
+.B \-\-part
+selects a named part.
 .B \-\-centre
-moves the centre of the scene's box to the origin, and
-.B \-\-png
-writes every picture as PNG instead of keeping the original files.
+moves the model to the origin.
+.B \-\-pictures
+sets the GLB image format to stored (default), png or ktx2.
+.B \-\-ktx2
+selects uastc (default) or etc1s for 8-bit images.
 .TP
-.B contents list \fIFILE\fR
-Prints the items inside a file as a tree: an archive's entries, a model's
-nodes, meshes, materials, textures and clips, a texture's mips, layers and
-faces, a sprite's layers and frames, a document's pages.
+.B contents list
+List objects, textures, animations, archive entries and other items.
+.B \-\-flat
+prints one tab-separated line per item.
 .TP
-.B contents extract \fIFILE\fR [\fIITEM\fR...] \fB\-\-out\fR \fIDIR\fR
-Writes the items named (paths, names, folders or globs such as
-.BR *.png ;
-all of them when none is named) as ordinary files under
-.IR DIR ,
-never outside it, and never over an existing file unless
+.B contents extract
+Extract the selected names, paths, folders or quoted patterns to
+.IR DIR .
+Omit item names to extract everything.
+Existing files are preserved unless
 .B \-\-force
-is given.
+is set.
 .B \-\-format
-is one of auto, raw, png, exr, wav, mid, wad or glb.
+accepts auto (default), raw, png, jpeg, webp, exr, hdr, ktx2, dds, wav,
+mid, wad, glb, obj, stl or ply.
+The available formats depend on the item.
+The centre, pictures and ktx2 options also apply to compatible items.
+.B \-\-skeleton\-only
+omits meshes when saving an animation as GLB.
+.B \-\-markers
+includes empty archive markers.
+.B \-\-max\-total
+limits the number of bytes written.
 .TP
 .B associate
-Chooses which formats get Slerp's thumbnails and open in Slerp by default,
-and makes the desktop follow.
-.B \-\-list
-shows every format,
-.B \-\-thumbnails on|off
-and
-.B \-\-default on|off
-change the choices for formats, categories or
-.BR all ,
-.B \-\-apply
-applies the saved choices again (run it once per user to enable Slerp's
-thumbnails in Dolphin, and after updates), and
-.B \-\-reset
-undoes every change Slerp made outside its own settings.  Every option takes
-.BR \-\-dry\-run .
+Manage file manager thumbnails and default applications.
+See FILE TYPES below.
 .TP
 .B formats
-Prints the table of formats Slerp handles.
+Print the format table.
+In a source checkout,
+.B \-\-check
+checks generated desktop files and
+.B \-\-write
+updates them.
 .TP
 .B helper
-Runs the resident thumbnail helper.  It is started on demand; there is no
-need to run it by hand.
+Keep a graphics device available for thumbnail requests.
+Slerp starts the helper automatically.
+.SH FILE TYPES
+.TP
+.B \-\-list
+Show current settings and handlers.
+Add
+.B \-\-tsv
+for tab-separated output.
+.TP
+.BR \-\-thumbnails " on|off " \fIFORMAT\fR ...
+Enable or disable thumbnails for formats, categories or all types.
+.TP
+.BR \-\-default " on|off " \fIFORMAT\fR ...
+Change the default viewer for the selected types.
+.TP
+.BR \-\-replace\-kde " on|off " \fIFORMAT\fR ...
+Disable or restore the competing Dolphin plugin.
+This affects every format handled by that plugin.
+.TP
+.B \-\-apply
+Apply saved choices.  Run once per user to enable Dolphin previews
+and again after updates that add formats.  Restart Dolphin afterwards.
+.TP
+.B \-\-reset
+Restore previous desktop settings while retaining Slerp's saved choices.
+.TP
+.B \-\-dry\-run
+Report proposed changes without applying them.
 .SH FILES
 .TP
 .I ~/.config/slerp/config.jsonc
-Settings, all optional: the GPU for thumbnails
-.RB ( gpu :
-auto, integrated, discrete, software, or part of an adapter's name) and for
-the viewer
-.RB ( viewerGpu ),
-how long the helper and the viewer stay loaded
-.RB ( helperIdleSeconds ", " viewerKeepAliveSeconds ),
-and memory budgets
-.RB ( volumeMemoryMb ", " imageMemoryMb ).
+Optional graphics, memory and viewer settings.
 .TP
-.I ~/.config/slerp/file-types.jsonc
-The choices made with
-.B slerp associate
-or the viewer's Settings, File Types.
+.I ~/.config/slerp/file\-types.jsonc
+Thumbnail and default application choices.
 .TP
-.I ~/.local/state/slerp/
-What applying the choices changed outside Slerp, so it can be undone.
+.I ~/.local/state/slerp/file\-types\-applied.json
+Record of desktop changes used by the reset command.
 .SH ENVIRONMENT
 .TP
 .B SLERP_GPU
-Overrides the
-.B gpu
-setting for one run.
+Select the thumbnail graphics adapter.
 .TP
 .B SLERP_VIEWER_KEEP_ALIVE
-Overrides
-.BR viewerKeepAliveSeconds .
+Set the number of seconds the viewer stays loaded after the last window closes.
 .TP
 .BR SLERP_VOLUME_MEMORY_MB ", " SLERP_IMAGE_MEMORY_MB
-Override
-.B volumeMemoryMb
-and
-.BR imageMemoryMb .
+Set memory budgets for volumes and animated images.
+.TP
+.B SLERP_MINECRAFT_TEXTURES
+Select a Minecraft resource pack or game JAR.
 .SH SEE ALSO
 .BR dolphin (1),
 .BR nautilus (1)
 .PP
-The README in
-.I /usr/share/doc/slerp/
-describes the viewer, the formats and the settings in full.
+https://github.com/eric-frost/slerp#documentation

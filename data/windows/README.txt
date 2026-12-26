@@ -1,46 +1,49 @@
 Slerp for Windows
 =================
 
-Thumbnails and a viewer for game and 3D asset files: KTX2, DDS, glTF, FBX,
-USD, Quake and Doom files, materials and more (README.md lists them all).
+Slerp displays 3D models, textures, game files and images.  It also adds thumbnails to Windows Explorer.
 
-  slerp.exe        the command line and the viewer
-  slerpw.exe       opens files in the viewer without a console window
-  slerp_shell.dll  Explorer's thumbnail handler
+Installer
+---------
 
-Installed with Slerp-Setup-windows-x64.exe, Slerp is set up already, and
-Settings > Apps > Installed apps removes it again.
+Run Slerp-Setup-windows-x64.exe.  The installer registers Slerp for the current user.  Open the program from the Start menu or select Open with > Slerp in Explorer.
 
-From the zip, keep the three files together in a folder that stays put,
-such as %LOCALAPPDATA%\Programs\Slerp, then run this once in a terminal
-there (no administrator rights needed):
+To uninstall, open Settings > Apps, select Slerp and choose Uninstall.
 
-  slerp.exe register
+ZIP archive
+-----------
 
-Explorer then shows thumbnails of these files and offers Slerp under
-"Open with".  Explorer windows that are already open may need a refresh
-(F5).  Run it again after moving the folder.  To remove Slerp, run
+1. Extract the archive to a permanent folder.  Keep slerp.exe, slerpw.exe and slerp_shell.dll together.
+2. Open PowerShell in that folder and run the following command.
 
-  slerp.exe unregister
+   .\slerp.exe register
 
-before deleting the folder; it also puts back any thumbnail handler Slerp
-replaced.  Explorer keeps slerp_shell.dll loaded, so to replace it with a
-newer version, first sign out and back in (or restart Windows Explorer in
-Task Manager); the installer does without that.
+3. Press F5 in Explorer to refresh thumbnails.  Register again if the folder moves.
 
-Which file types get Slerp's thumbnails, and which open in Slerp, can be
-chosen in the viewer's Settings > File Types or with
+To remove the ZIP installation, run the following command before deleting the folder.
 
-  slerp.exe associate --list
-  slerp.exe associate --thumbnails off glb      (or on; formats, categories or all)
-  slerp.exe associate --default on glb          (opens Windows' Default apps page)
+   .\slerp.exe unregister
 
-Windows lets only its own Settings choose default apps, so Slerp opens that
-page for you to pick it.  The command line:
+Explorer may keep the thumbnail handler loaded.  Restart Windows Explorer in Task Manager or sign out and back in before replacing or deleting the files.
 
-  slerp.exe view [file]
-  slerp.exe thumbnail 256 <file> <out.png>
-  slerp.exe render <file> <out.png> [--size 512]
-  slerp.exe info <file>
+File types
+----------
 
-Settings live in %APPDATA%\Slerp\config.jsonc; README.md describes them.
+Open Settings > File Types in Slerp to choose which files receive thumbnails.  Windows controls the default application for each file type under Settings > Apps > Default apps.
+
+Command line
+------------
+
+Run these commands from the installation folder.  Substitute a local model for model.glb.
+
+   .\slerp.exe view model.glb
+   .\slerp.exe info model.glb
+   .\slerp.exe thumbnail 256 model.glb preview.png
+   .\slerp.exe --help
+
+Settings are stored in %APPDATA%\Slerp\config.jsonc.
+
+Documentation
+-------------
+
+https://github.com/eric-frost/slerp#documentation

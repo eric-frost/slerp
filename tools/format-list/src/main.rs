@@ -69,7 +69,9 @@ fn markdown(page: &str) -> Result<String, String> {
     }
     out.push_str(rest);
     let mut wanted = vec!["intro"];
-    wanted.extend(Category::ALL.into_iter().filter(|&c| slerp_formats::in_category(c).next().is_some()).map(|c| c.name()));
+    wanted.extend(
+        Category::ALL.into_iter().filter(|&c| slerp_formats::in_category(c).next().is_some()).map(|c| c.name()),
+    );
     if let Some(missing) = wanted.into_iter().find(|k| !seen.contains(k)) {
         return Err(format!("no \"{missing}\" part: add `{OPEN}{missing} -->` and `{CLOSE}` where it belongs"));
     }
@@ -83,20 +85,9 @@ fn part(key: &str) -> Result<String, String> {
         let thumbnails = FORMATS.iter().filter(|f| f.thumbnails == Thumbs::On).count();
         let _ = writeln!(
             out,
-            "Slerp reads the {} formats below, in {} categories.  Each category starts with a table of its \
-             formats, generated from the format table (`crates/formats/src/table.rs`) by `tools/format-list`, \
-             and goes on to say what each reader covers and what it leaves out.  `slerp formats` prints the same \
-             table, and `slerp associate --list` shows what handles each format on this computer.\n",
+            "Slerp lists {} formats in {} categories.  File manager thumbnails are enabled by default for {thumbnails}.",
             FORMATS.len(),
             Category::ALL.len()
-        );
-        let _ = writeln!(
-            out,
-            "\"Thumbnails\" says whether Slerp makes file-manager thumbnails of the format unless the user changes \
-             it ({thumbnails} formats).  They are off for ordinary pictures and documents the desktops already \
-             preview; `slerp associate --thumbnails on <format>` or the viewer's Settings, File Types switches them \
-             on.  Extensions in italics are only confirmed by looking inside the file, because unrelated files \
-             share them."
         );
         return Ok(out);
     }
@@ -189,5 +180,5 @@ fn thumbs(t: Thumbs) -> &'static str {
 }
 
 fn escape(text: &str) -> String {
-    text.replace('|', "\\|")
+    text.replace('|', "\\|").replace('*', "\\*")
 }
