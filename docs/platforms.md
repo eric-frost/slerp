@@ -37,7 +37,7 @@ On Linux, run `slerp associate --reset` before removal to [restore previous file
 | Installation | Update | Remove |
 |---|---|---|
 | Windows installer | Run the new installer.  Sign out and back in if Explorer retains the old handler. | Open **Settings > Apps**, select Slerp and choose **Uninstall**. |
-| Windows ZIP | Run `.\slerp.exe unregister`.  Restart Explorer, replace the files and register again. | Run `.\slerp.exe unregister` before deleting the folder. |
+| Windows ZIP | Run `.\slerp.exe unregister`.  Restart Explorer, replace the files and register again. | Run `.\slerp.exe unregister`.  Restart Explorer, then delete the folder. |
 | macOS disk image | Quit Slerp.  Replace the app in **Applications** and open it once. | Move Slerp from **Applications** to the Trash. |
 | Linux packages | Install the updated packages.  Repeat the [Dolphin setup](getting-started.md#dolphin) for new formats. | Remove `slerp` and the optional `slerp-qt-plugin` with the package manager. |
 | Linux tar archive | Run the new installer with the original prefix. | Run `sudo ./install.sh --uninstall` from the extracted archive.  Include `--prefix /usr` if used at installation. |
@@ -46,7 +46,7 @@ On Linux, run `slerp associate --reset` before removal to [restore previous file
 
 The Windows uninstaller deletes the recent file list and caches in `%LOCALAPPDATA%\Slerp`.  Settings remain in `%APPDATA%\Slerp`.  If Explorer is using the thumbnail handler, the uninstaller moves it to `%TEMP%` as `slerp-slerp_shell.dll.1.old` (about 60 MB).  Delete this file after signing out and back in.  Installing Slerp again also deletes it.
 
-Removing the Windows ZIP leaves both `Slerp` folders.
+Removing the Windows ZIP leaves both `Slerp` folders.  Explorer keeps `slerp_shell.dll` in use until it restarts, which prevents deletion of the ZIP folder.  To restart it, select **Windows Explorer** in Task Manager and choose **Restart task**, or sign out and back in.
 
 On Linux, removing the package leaves settings in `~/.config/slerp`, the recent file list in `~/.local/state/slerp` and caches in `~/.cache/slerp`.
 

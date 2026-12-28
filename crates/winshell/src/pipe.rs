@@ -161,8 +161,10 @@ fn start_helper() -> Result<(), String> {
 └─────────────────╯*/
 //region Server
 
-/// Runs the helper until it has been idle for `idle`.  Returns at once
-/// when another helper already serves this user and session.
+/// Runs the helper until it has been idle for `idle`, or Slerp is
+/// unregistered: a running program's folder can't be deleted, and people
+/// delete it next.  Returns at once when another helper already serves this
+/// user and session.
 pub fn serve(idle: Duration) -> Result<(), String> {
     let name = pipe_name().map_err(|e| format!("pipe name: {e}"))?;
     let sid = user_sid().map_err(|e| format!("user: {e}"))?;
@@ -176,6 +178,8 @@ pub fn serve(idle: Duration) -> Result<(), String> {
     let active = Arc::new(AtomicUsize::new(0));
     let last = Arc::new(std::sync::Mutex::new(Instant::now()));
     let mut first = true;
+    let registered = crate::registry::is_registered();
+    let done = || last_elapsed(&last) >= idle || (registered && !crate::registry::is_registered());
     log!("thumbnail helper serving");
     loop {
         // 1. A fresh pipe instance for the next client.
@@ -208,8 +212,8 @@ pub fn serve(idle: Duration) -> Result<(), String> {
         first = false;
         let mut pipe = Pipe::new(handle, Instant::now()).map_err(|e| e.to_string())?;
         // 2. Wait for a client, or exit once idle.
-        if !pipe.accept(|| active.load(Ordering::SeqCst) == 0 && last_elapsed(&last) >= idle)? {
-            log!("thumbnail helper idle for {} s, exiting", idle.as_secs());
+        if !pipe.accept(|| active.load(Ordering::SeqCst) == 0 && done())? {
+            log!("thumbnail helper idle for {} s or unregistered, exiting", idle.as_secs());
             return Ok(());
         }
         // 3. Serve it on its own thread: loading runs in parallel, drawing

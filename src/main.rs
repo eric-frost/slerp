@@ -550,6 +550,8 @@ fn shell_registration(register: bool) -> Result<(), String> {
         println!("Run it again if this folder moves.  Undo with: slerp unregister");
     } else {
         println!("Removed Slerp's Explorer thumbnails and \"Open with\" entry for this user.");
+        println!("Explorer may still be using slerp_shell.dll.  To delete this folder, first restart Windows Explorer");
+        println!("in Task Manager, or sign out and back in.");
     }
     Ok(())
 }
