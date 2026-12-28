@@ -5,7 +5,7 @@ Slerp lists 206 formats in 16 categories.  File manager thumbnails are enabled b
 
 <!-- /format-list -->
 
-These tables describe the current source tree.  [Version 0.1.0](https://github.com/eric-frost/slerp/releases/tag/v0.1.0) lists 204 formats.  Run `slerp formats` for the installed version or `slerp associate --list` to check the active file associations.
+Run `slerp formats` for the installed version or `slerp associate --list` to check the active file associations.
 
 **Thumbnails** describes Slerp's default setting.  **On** and **off** can be changed in [Settings > File Types](settings.md#file-types).  **None** means Slerp cannot provide a file manager thumbnail for that type.  [Desktop restrictions](troubleshooting.md#files-open-but-thumbnails-are-missing) may still apply.
 

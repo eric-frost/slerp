@@ -1031,6 +1031,8 @@ dependencies = [
  "moxcms",
  "num-traits",
  "png 0.18.1",
+ "zune-core 0.5.3",
+ "zune-jpeg 0.5.15",
 ]
 
 [[package]]
@@ -2165,7 +2167,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "slerp-archive"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "sevenz-rust2",
@@ -2174,7 +2176,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-blend"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "earcut",
  "flate2",
@@ -2187,7 +2189,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-cad"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "earcut",
  "encoding_rs",
@@ -2199,7 +2201,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dirs",
  "glam",
@@ -2218,6 +2220,8 @@ dependencies = [
  "slerp-gameimages",
  "slerp-gltf",
  "slerp-images",
+ "slerp-isolate",
+ "slerp-jxr",
  "slerp-lut",
  "slerp-materials",
  "slerp-max",
@@ -2245,7 +2249,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-dicom"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hayro-jpeg2000",
  "jpeg-decoder",
@@ -2256,21 +2260,21 @@ dependencies = [
 
 [[package]]
 name = "slerp-dna"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cc",
  "cxx",
  "cxx-build",
  "glam",
- "libc",
  "rayon",
+ "slerp-isolate",
  "slerp-scene",
  "thiserror",
 ]
 
 [[package]]
 name = "slerp-documents"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hayro",
  "jpeg-decoder",
@@ -2285,7 +2289,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-engines"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "earcut",
  "miniz_oxide 0.8.9",
@@ -2300,7 +2304,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-formats"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "slerp-fuzz"
@@ -2348,7 +2352,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-gameimages"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bcdec_rs",
  "jpeg-decoder",
@@ -2359,7 +2363,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-gltf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "bytemuck",
@@ -2375,7 +2379,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-images"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hayro-jpeg2000",
  "jxl",
@@ -2386,6 +2390,7 @@ dependencies = [
  "png 0.18.1",
  "rav1d",
  "rayon",
+ "slerp-isolate",
  "slerp-openexr",
  "slerp-scene",
  "slerp-tiff",
@@ -2394,23 +2399,24 @@ dependencies = [
 
 [[package]]
 name = "slerp-isolate"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
+ "windows-sys",
 ]
 
 [[package]]
 name = "slerp-jxr"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cc",
- "libc",
+ "slerp-isolate",
  "thiserror",
 ]
 
 [[package]]
 name = "slerp-lut"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rayon",
  "slerp-scene",
@@ -2418,7 +2424,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-materials"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "lz4_flex",
  "rayon",
@@ -2429,7 +2435,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-max"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "glam",
@@ -2439,7 +2445,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-maya"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "slerp-polymesh",
@@ -2448,7 +2454,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-metafile"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "encoding_rs",
  "miniz_oxide 0.8.9",
@@ -2459,7 +2465,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-minecraft"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "miniz_oxide 0.8.9",
@@ -2471,7 +2477,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-models"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "e57",
@@ -2489,7 +2495,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-openexr"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "exr",
  "half",
@@ -2497,7 +2503,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-paint"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bzip2-rs",
  "miniz_oxide 0.8.9",
@@ -2510,7 +2516,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-paths"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "memchr",
@@ -2524,7 +2530,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-polymesh"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "earcut",
  "glam",
@@ -2533,7 +2539,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-previews"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "miniz_oxide 0.8.9",
@@ -2545,7 +2551,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-quake"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bcdec_rs",
  "earcut",
@@ -2558,7 +2564,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
  "dirs",
@@ -2575,14 +2581,14 @@ dependencies = [
 
 [[package]]
 name = "slerp-retro"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "slerp-scene",
 ]
 
 [[package]]
 name = "slerp-rigged"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "encoding_rs",
  "glam",
@@ -2591,7 +2597,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-roblox"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "glam",
@@ -2603,7 +2609,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-scene"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "slerp-textures",
@@ -2612,7 +2618,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-sketchup"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "earcut",
  "glam",
@@ -2623,7 +2629,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-splats"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "glam",
@@ -2635,7 +2641,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-sprites"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "miniz_oxide 0.8.9",
@@ -2648,7 +2654,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-svg"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "resvg",
@@ -2659,12 +2665,13 @@ dependencies = [
 
 [[package]]
 name = "slerp-textures"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "basisu",
  "basisu_c_sys",
  "bcdec_rs",
+ "image",
  "image-webp",
  "jpeg-decoder",
  "libwebp-sys",
@@ -2681,7 +2688,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-tiff"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fax",
  "hayro-jpeg2000",
@@ -2693,7 +2700,7 @@ dependencies = [
 
 [[package]]
 name = "slerp-volumes"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bzip2-rs",
  "miniz_oxide 0.8.9",

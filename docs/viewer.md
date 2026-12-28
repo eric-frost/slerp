@@ -78,7 +78,9 @@ For an HDR image, adjust exposure.  For FITS or XISF, **Stretch** adjusts the vi
 
 ## Saving and reloading
 
-**File > Save Screenshot** saves the current view.  **File > Save as GLB** saves the 3D scene, including added animation clips.  Some features change during conversion.  For example, Gaussian splats become coloured points.  See [conversion options by version](command-line.md#conversion).
+**File > Open Recent** lists the last 10 files.  **Clear List** empties it.
+
+**File > Save Screenshot** saves the current view.  **File > Save as GLB** saves the 3D scene, including added animation clips.  Some features change during conversion.  For example, Gaussian splats become coloured points.  See [conversion options](command-line.md#conversion).
 
 Slerp watches the open file and related files such as textures.  Press **F5** to reload or enable **View > Always Reload**.  Reloading preserves the camera and the position in the current animation when possible.
 

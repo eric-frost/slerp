@@ -2,6 +2,15 @@ Slerp adds file manager thumbnails and a viewer for 3D models, textures, game fi
 
 [Getting started](https://github.com/eric-frost/slerp/blob/main/docs/getting-started.md) | [Viewer guide](https://github.com/eric-frost/slerp/blob/main/docs/viewer.md) | [Report a problem](https://github.com/eric-frost/slerp/issues)
 
+## Changes since 0.1.0
+
+- **Conversion.**  Save models as OBJ, STL or PLY, and images as JPEG, WebP, Radiance HDR, KTX2 or DDS.  Version 0.1.0 wrote only GLB from `slerp convert`.
+- **Open Recent.**  The File menu lists the last 10 files.
+- **Antialiasing.**  Choose off, 4x or 8x under **Settings > Antialiasing**.  Leaves, fences and hair have smoother edges.
+- **Contents.**  The panel shows the size of each texture, mesh and animation, and what it is made of.
+- **File Types.**  The settings open in a separate window with a tab for each category.
+- **Command line.**  `--pictures png` replaces the `--png` option of `slerp convert`.
+
 ## Windows 10 and 11 (x64)
 
 Run `Slerp-Setup-windows-x64.exe`.  It installs Slerp for the current user and adds Explorer thumbnails.  The installer is unsigned.  Windows may [display a warning or block installation](https://github.com/eric-frost/slerp/blob/main/docs/troubleshooting.md#windows-blocks-the-installer).

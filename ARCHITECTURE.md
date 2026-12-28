@@ -7,7 +7,7 @@ Slerp makes file-manager thumbnails and has a standalone viewer for game and 3D 
 - `slerp view [file]`: the viewer.  It first hands the file to a warm viewer (one that stayed loaded after its window closed, listening on `$XDG_RUNTIME_DIR/slerp/viewer`), and runs the viewer itself when none listens.
 - `slerp render <input> <output.png> [--size N] [--state state.jsonc]`: renders one frame offscreen, for tests and reference images.
 - `slerp info <file>`: prints what the file holds.
-- `slerp convert <input> <output>` uses the output extension to select the model or image encoder.  See [conversion options by version](docs/command-line.md#conversion).
+- `slerp convert <input> <output>` uses the output extension to select the model or image encoder.  See [conversion options](docs/command-line.md#conversion).
 - `slerp contents list` and `slerp contents extract` use the same item tree as the viewer's Contents panel.
 - `slerp associate`: which formats get Slerp's thumbnails and open in Slerp by default, applied to the desktop and undone exactly (`--list`, `--thumbnails`, `--default`, `--apply`, `--reset`).
 - `slerp formats`: prints the format table, or (`--write`) the files generated from it.

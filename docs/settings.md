@@ -64,7 +64,7 @@ All settings are optional.  For example, this `config.jsonc` uses the integrated
 | `volumeMemoryMb` | `1024` | Memory budget in MB for volumes.  Larger volumes load a slice at a time. |
 | `imageMemoryMb` | `512` | Memory budget in MB for decoded animation frames.  Additional frames are decoded again as needed. |
 | `minecraftTextures` | `""` | Find a local game or resource pack.  Use `"none"` for built-in colours or provide a path to a game JAR, resource pack ZIP or unpacked pack. |
-| `viewerAntialiasing` | `4` | **Source builds after 0.1.0.**  Samples per pixel for 3D scenes.  Use `1` to disable, or `4` or `8` where supported. |
+| `viewerAntialiasing` | `4` | Samples per pixel for 3D scenes.  Use `1` to disable, or `4` or `8` where supported. |
 
 **Settings > Stay Loaded After Closing** controls the viewer delay.  On Linux, **Get Ready While Browsing** can keep the viewer running independently of that delay.
 

@@ -56,7 +56,8 @@ slerp render RobotExpressive.glb pose.png --state view.jsonc
 
 ```text
 slerp contents extract FILE [ITEM...] --out DIR [--format FORMAT]
-    [--centre] [--skeleton-only] [--markers] [--max-total BYTES] [--force]
+    [--centre] [--skeleton-only] [--pictures MODE] [--ktx2 CODEC]
+    [--markers] [--max-total BYTES] [--force]
 ```
 
 Use the paths from `contents list`.  Names, folders and quoted patterns such as `"Sprites/TROO*"` also work.  Matching ignores case.  Omit the items to extract everything.
@@ -66,7 +67,8 @@ Use the paths from `contents list`.  Names, folders and quoted patterns such as 
 | `--out DIR` or `-o DIR` | Create the destination if needed. |
 | `--format auto` | Choose an output for each item.  See [default outputs](viewer.md#extracting-files). |
 | `--format raw` | Keep the original bytes when available. |
-| `--format FORMAT` | Version 0.1.0 also accepts `png`, `exr`, `wav`, `mid`, `wad` and `glb` for compatible items. |
+| `--format FORMAT` | Save compatible items as `png`, `jpeg`, `webp`, `exr`, `hdr`, `ktx2`, `dds`, `glb`, `obj`, `stl`, `ply`, `wav`, `mid` or `wad`. |
+| `--pictures` and `--ktx2` | Set the image format inside exported GLB files.  See [conversion](#conversion). |
 | `--centre` | Centre an exported model at the origin. |
 | `--skeleton-only` | Save an animation with its skeleton and omit the meshes. |
 | `--markers` | Include empty archive markers such as `S_START`. |
@@ -75,26 +77,16 @@ Use the paths from `contents list`.  Names, folders and quoted patterns such as 
 
 ## Conversion
 
-**[Release 0.1.0](https://github.com/eric-frost/slerp/releases/tag/v0.1.0)** writes 3D scenes as GLB regardless of the output filename.  Use a `.glb` extension.  Choose a new output path because `convert` replaces an existing file.
-
-```text
-slerp convert INPUT OUTPUT.glb [--part NAME] [--centre] [--png]
-```
-
-`--png` converts embedded pictures to PNG.  By default Slerp preserves the original images where possible.
-
-```sh
-slerp convert RobotExpressive.glb centred.glb --centre
-slerp convert freedoom2.wad map.glb --part MAP01
-```
-
-### Source builds after 0.1.0
-
-Check `slerp convert --help`.  Builds with `--pictures` select the output format by extension.
+The output extension selects the format.  Choose a new output path because `convert` replaces an existing file.
 
 ```text
 slerp convert INPUT OUTPUT [--part NAME] [--centre]
     [--pictures stored|png|ktx2] [--ktx2 uastc|etc1s]
+```
+
+```sh
+slerp convert RobotExpressive.glb centred.glb --centre
+slerp convert freedoom2.wad map.glb --part MAP01
 ```
 
 | Output | Contents |
@@ -104,9 +96,7 @@ slerp convert INPUT OUTPUT [--part NAME] [--centre]
 | `.png`, `.jpg`, `.webp`, `.exr`, `.hdr` | Images and textures, subject to source data and format limits. |
 | `.ktx2`, `.dds` | Textures with layers, cube faces and regenerated mip levels. |
 
-For GLB output, `--pictures stored` keeps compatible images.  Use `--pictures png` in place of the older `--png`.  Use `--pictures ktx2` to compress eligible images.  The default KTX2 codec is UASTC.  ETC1S produces smaller files for 8-bit images.
-
-These builds also accept `--pictures` and `--ktx2` with `contents extract`.  Additional extraction formats are `jpeg`, `webp`, `hdr`, `ktx2`, `dds`, `obj`, `stl` and `ply`.
+For GLB output, `--pictures stored` keeps compatible images.  Use `--pictures png` to convert them to PNG.  This replaces the `--png` option of version 0.1.0.  Use `--pictures ktx2` to compress eligible images.  The default KTX2 codec is UASTC.  ETC1S produces smaller files for 8-bit images.
 
 ## Desktop integration
 
