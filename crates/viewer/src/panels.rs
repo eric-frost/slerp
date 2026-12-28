@@ -404,6 +404,7 @@ fn animation(
                     r.scroll_to_me(None);
                 }
             }
+            share_keys(ui, &list);
             pick = list.finish(ui).or(pick);
             state.shown_clip = player.clip;
             if let Some(i) = pick {
@@ -442,6 +443,27 @@ fn animation(
             }
         });
     }
+}
+
+/// Where [`share_keys`] keeps the focused row.
+fn shared_row() -> egui::Id {
+    egui::Id::new("clip-list-row")
+}
+
+/// Lets the view have the keys a list of clips doesn't need while the list
+/// has the keyboard focus.  Choosing a clip focuses its row, and Space should
+/// then pause the clip and Home reset the view, as they did before.  Call it
+/// after the list's last row.
+pub(crate) fn share_keys(ui: &Ui, list: &widgets::List) {
+    let row = list.focused_row(ui);
+    ui.data_mut(|d| d.insert_temp(shared_row(), row));
+}
+
+/// Whether the keyboard focus is on a row of a list that shares its keys with
+/// the view.
+pub(crate) fn clip_list_focused(ctx: &egui::Context) -> bool {
+    let row: Option<egui::Id> = ctx.data(|d| d.get_temp(shared_row())).flatten();
+    row.is_some() && ctx.memory(|m| m.focused()) == row
 }
 
 fn icon_button(ui: &mut Ui, icon: &str, text: &str) -> egui::Response {

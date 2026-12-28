@@ -1222,10 +1222,12 @@ impl Viewer {
 
     /// Reads the keyboard.  Keys with Ctrl and function keys work
     /// anywhere; plain keys only while the view has focus (or nothing
-    /// does), so they don't fight sliders and text fields.
+    /// does), so they don't fight sliders and text fields.  The list of
+    /// clips keeps only the keys that move through it.
     fn shortcuts(&mut self, ctx: &egui::Context) {
         let view_keys = ctx.memory(|m| m.focused().is_none() || m.has_focus(self.view_id));
         let typing = ctx.egui_wants_keyboard_input() && !view_keys;
+        let clip_list = crate::panels::clip_list_focused(ctx);
         let ctrl = Modifiers::COMMAND;
         let ctrl_shift = Modifiers::COMMAND | Modifiers::SHIFT;
         let mut actions = Vec::new();
@@ -1296,15 +1298,10 @@ impl Viewer {
             }
             // The rest are plain keys, which a focused control (a combo box,
             // slider or list in the panels) uses itself: they apply only
-            // while the view has the focus, or nothing has.
-            if !view_keys || typing {
+            // while the view has the focus, or nothing has.  A focused list of
+            // clips leaves the view all but the keys that move through it.
+            if (!view_keys || typing) && !clip_list {
                 return;
-            }
-            if i.consume_key(Modifiers::NONE, Key::PageUp) {
-                actions.push(Action::Step(-1));
-            }
-            if i.consume_key(Modifiers::NONE, Key::PageDown) {
-                actions.push(Action::Step(1));
             }
             // Views with Ctrl look from the opposite side, as Blender's
             // keypad does.
@@ -1318,7 +1315,6 @@ impl Viewer {
             }
             let plain = [
                 (Key::Space, Action::PlayPause),
-                (Key::Tab, Action::ToggleCamera),
                 (Key::F, Action::Frame),
                 (Key::Home, Action::Home),
                 (Key::Num5, Action::ToggleOrtho),
@@ -1328,12 +1324,25 @@ impl Viewer {
                 (Key::Comma, Action::StepFrame(-1)),
                 (Key::Period, Action::StepFrame(1)),
                 (Key::Backspace, Action::BackToGallery),
+            ];
+            for (key, action) in plain {
+                if i.consume_key(Modifiers::NONE, key) {
+                    actions.push(action);
+                }
+            }
+            if clip_list {
+                return;
+            }
+            let moving = [
+                (Key::PageUp, Action::Step(-1)),
+                (Key::PageDown, Action::Step(1)),
+                (Key::Tab, Action::ToggleCamera),
                 (Key::ArrowLeft, Action::Arrow(-1)),
                 (Key::ArrowRight, Action::Arrow(1)),
                 (Key::ArrowUp, Action::StepSlice(-1)),
                 (Key::ArrowDown, Action::StepSlice(1)),
             ];
-            for (key, action) in plain {
+            for (key, action) in moving {
                 if i.consume_key(Modifiers::NONE, key) {
                     actions.push(action);
                 }
@@ -1357,13 +1366,17 @@ impl Viewer {
         matches!(&self.doc, Some(Document { content: Content::Gallery(g), .. }) if g.open.is_some())
     }
 
-    /// Escape leaves one thing at a time: captured mouse, panorama, gallery
-    /// picture, full screen.  With "Esc Closes the Window" on, it then
-    /// closes an open dialog, and with nothing left to leave the window, as
-    /// Gwenview does.
+    /// Escape leaves one thing at a time: captured mouse, open dialog,
+    /// panorama, gallery picture, full screen.  With "Esc Closes the Window"
+    /// on and nothing left to leave, it closes the window, as Gwenview does.
     fn escape(&mut self, ctx: &egui::Context) {
         if self.pointer_locked {
             return self.release_pointer(ctx);
+        }
+        let dialogs = [&mut self.ui.shortcuts, &mut self.ui.about, &mut self.ui.shot.open];
+        if dialogs.iter().any(|d| **d) {
+            dialogs.into_iter().for_each(|d| *d = false);
+            return;
         }
         if let Some(t) = self.doc.as_mut().and_then(|d| d.texture_mut())
             && t.inside.is_some()
@@ -1382,13 +1395,7 @@ impl Viewer {
         if ctx.any_popup_open() {
             return;
         }
-        if !self.saved.esc_closes {
-            return;
-        }
-        let dialogs = [&mut self.ui.shortcuts, &mut self.ui.about, &mut self.ui.shot.open];
-        if dialogs.iter().any(|d| **d) {
-            dialogs.into_iter().for_each(|d| *d = false);
-        } else {
+        if self.saved.esc_closes {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
@@ -2952,7 +2959,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("Shift", "Fly faster"),
     (
         "Esc",
-        "Clear a text selection, release the mouse, go back, leave full screen; then close, if set in the View menu",
+        "Clear a text selection, release the mouse, close a dialog, go back, leave full screen; then close the window, if set in the View menu",
     ),
     ("Backspace", "Back to the gallery"),
     ("Mouse back", "Back to the gallery or texture, else the previous file"),

@@ -485,6 +485,7 @@ pub fn controls(ui: &mut egui::Ui, v: &mut CanvasView) {
                         pick = Some(Some(i));
                     }
                 }
+                crate::panels::share_keys(ui, &list);
                 if let Some(row) = list.finish(ui) {
                     pick = Some(row.checked_sub(1));
                 }

@@ -101,6 +101,13 @@ impl List {
         response
     }
 
+    /// The row of this list that has the keyboard focus, among those drawn so
+    /// far, for a caller that acts on keys the list doesn't use.
+    pub fn focused_row(&self, ui: &Ui) -> Option<Id> {
+        let focused = ui.memory(|m| m.focused())?;
+        self.now.keys.iter().any(|(_, id)| *id == focused).then_some(focused)
+    }
+
     /// Ends the list.  Returns the row the keyboard selected this frame,
     /// which the caller selects as it would a clicked one.
     pub fn finish(self, ui: &Ui) -> Option<usize> {
