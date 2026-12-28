@@ -1,13 +1,13 @@
 # Supported formats
 
 <!-- format-list: intro -->
-Slerp lists 206 formats in 16 categories.  File manager thumbnails are enabled by default for 171.
+Slerp lists 206 formats in 16 categories.  File manager thumbnails are enabled by default for 171, and for 17 more in Windows.
 
 <!-- /format-list -->
 
 Run `slerp formats` for the installed version or `slerp associate --list` to check the active file associations.
 
-**Thumbnails** describes Slerp's default setting.  **On** and **off** can be changed in [Settings > File Types](settings.md#file-types).  **None** means Slerp cannot provide a file manager thumbnail for that type.  [Desktop restrictions](troubleshooting.md#files-open-but-thumbnails-are-missing) may still apply.
+**Thumbnails** describes Slerp's default setting.  **On** and **off** can be changed in [Settings > File Types](settings.md#file-types).  **On in Windows** applies to images that Windows cannot preview without Slerp.  **None** means Slerp cannot provide a file manager thumbnail for that type.  [Desktop restrictions](troubleshooting.md#files-open-but-thumbnails-are-missing) may still apply.
 
 An *italic extension* is shared by several formats.  Slerp checks the file contents to identify it.  For [saved previews](#documents-with-stored-previews), Slerp reads only the image embedded by the original application.
 
@@ -240,30 +240,30 @@ MaterialX, USD and Godot materials appear on a sphere or as a saved preview.  Fo
 | farbfeld image | `.ff` | on |
 | JPEG XR image | `.jxr` `.wdp` `.hdp` | on |
 | GIF image | `.gif` | off |
-| Animated PNG | `.apng` | off |
+| Animated PNG | `.apng` | on in Windows |
 | WebP image | `.webp` | off |
 | TIFF image | `.tif` `.tiff` | off |
 | Windows icon or cursor | `.ico` `.cur` | off |
-| Netpbm image (PBM, PGM, PPM, PNM) | `.pbm` `.pgm` `.ppm` `.pnm` | off |
-| JPEG 2000 image | `.jp2` `.jpg2` `.jpx` `.jpf` `.j2c` `.jpc` `.j2k` | off |
+| Netpbm image (PBM, PGM, PPM, PNM) | `.pbm` `.pgm` `.ppm` `.pnm` | on in Windows |
+| JPEG 2000 image | `.jp2` `.jpg2` `.jpx` `.jpf` `.j2c` `.jpc` `.j2k` | on in Windows |
 | JPEG XL image | `.jxl` | off |
 | AVIF image | `.avif` `.avifs` | off |
 | HEIF or HEIC image | `.heic` `.heif` `.hif` *`.heics`* | off |
 | PNG image | `.png` | off |
 | JPEG image | `.jpg` `.jpeg` `.jpe` | off |
 | BMP image | `.bmp` `.dib` | off |
-| TGA image | `.tga` | off |
-| PCX image | `.pcx` | off |
-| Photoshop document | `.psd` `.psb` | off |
-| GIMP image | `.xcf` `.xcf.gz` `.xcf.bz2` | off |
-| Krita document | `.kra` `.krz` | off |
-| OpenRaster image | `.ora` | off |
-| OpenEXR image | `.exr` | off |
-| QOI image | `.qoi` | off |
-| Apple icon | `.icns` | off |
-| SGI image | `.sgi` `.rgb` *`.rgba`* *`.bw`* *`.int`* *`.inta`* | off |
-| X pixmap (XPM) | `.xpm` | off |
-| X bitmap (XBM) | `.xbm` | off |
+| TGA image | `.tga` | on in Windows |
+| PCX image | `.pcx` | on in Windows |
+| Photoshop document | `.psd` `.psb` | on in Windows |
+| GIMP image | `.xcf` `.xcf.gz` `.xcf.bz2` | on in Windows |
+| Krita document | `.kra` `.krz` | on in Windows |
+| OpenRaster image | `.ora` | on in Windows |
+| OpenEXR image | `.exr` | on in Windows |
+| QOI image | `.qoi` | on in Windows |
+| Apple icon | `.icns` | on in Windows |
+| SGI image | `.sgi` `.rgb` *`.rgba`* *`.bw`* *`.int`* *`.inta`* | on in Windows |
+| X pixmap (XPM) | `.xpm` | on in Windows |
+| X bitmap (XBM) | `.xbm` | on in Windows |
 
 <!-- /format-list -->
 
@@ -372,9 +372,9 @@ Slerp preserves the original pixel proportions.  For files without headers, the 
 | Macintosh PICT picture | `.pict` `.pct` `.pict1` `.pict2` | on |
 | PDF document | `.pdf` | off |
 | Adobe Illustrator drawing | `.ai` | on |
-| Encapsulated PostScript (EPS) | `.eps` `.epsi` `.epsf` | off |
+| Encapsulated PostScript (EPS) | `.eps` `.epsi` `.epsf` | on in Windows |
 | PostScript document | `.ps` | off |
-| SVG drawing | `.svg` `.svgz` `.svg.gz` | off |
+| SVG drawing | `.svg` `.svgz` `.svg.gz` | on in Windows |
 
 <!-- /format-list -->
 

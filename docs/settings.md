@@ -9,7 +9,7 @@ Open **Settings > File Types**.  Search by name or extension, then select a form
 | Thumbnails | Request previews from Slerp in the file manager and Qt image plugin. |
 | Open by default | Request Slerp as the application for opening a file.  Windows requires confirmation in Default apps. |
 
-These choices are independent.  For example, Slerp can preview an FBX file while double-clicking it still opens a modelling program.  Most common image formats keep the desktop's own thumbnails by default.
+These choices are independent.  For example, Slerp can preview an FBX file while double-clicking it still opens a modelling program.  Most common image formats keep the desktop's own thumbnails by default.  In Windows, Slerp also previews images that Windows does not support, such as Photoshop and OpenEXR files.
 
 The [format reference](formats.md) lists the defaults.  Some file managers give their own providers priority.  See [missing thumbnails](troubleshooting.md#files-open-but-thumbnails-are-missing).
 
@@ -58,7 +58,7 @@ All settings are optional.  For example, this `config.jsonc` uses the integrated
 | `gpu` | `"auto"` | Graphics adapter for thumbnails. |
 | `viewerGpu` | `"auto"` | Graphics adapter for the viewer. |
 | `helperIdleSeconds` | `120` | Seconds the thumbnail helper stays loaded after its last request. |
-| `viewerKeepAliveSeconds` | `30` | Seconds the viewer stays loaded after its last window closes.  Set to `0` to disable. |
+| `viewerKeepAliveSeconds` | `30` | Linux and macOS only.  Seconds the viewer stays loaded after its last window closes.  Set to `0` to disable. |
 | `viewerWithHelper` | `true` | Linux only.  Keep a viewer ready while the thumbnail helper runs. |
 | `animationLibraries` | `[]` | Paths to files in **Animation > Add Animations From**. |
 | `volumeMemoryMb` | `1024` | Memory budget in MB for volumes.  Larger volumes load a slice at a time. |
@@ -66,7 +66,7 @@ All settings are optional.  For example, this `config.jsonc` uses the integrated
 | `minecraftTextures` | `""` | Find a local game or resource pack.  Use `"none"` for built-in colours or provide a path to a game JAR, resource pack ZIP or unpacked pack. |
 | `viewerAntialiasing` | `4` | Samples per pixel for 3D scenes.  Use `1` to disable, or `4` or `8` where supported. |
 
-**Settings > Stay Loaded After Closing** controls the viewer delay.  On Linux, **Get Ready While Browsing** can keep the viewer running independently of that delay.
+On Linux and macOS, **Settings > Stay Loaded After Closing** controls the viewer delay.  On Linux, **Get Ready While Browsing** can keep the viewer running independently of that delay.
 
 ### Graphics adapters
 

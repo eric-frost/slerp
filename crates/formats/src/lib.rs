@@ -217,6 +217,10 @@ pub enum Thumbs {
     /// Only when the user turns them on: the desktops already make good
     /// ones (ordinary pictures).
     Off,
+    /// Yes on these desktops, bits of [`KDE`], [`GNOME`], [`WINDOWS`] and
+    /// [`MACOS`], which make none of their own (Photoshop documents on
+    /// Windows); elsewhere only when the user turns them on.
+    OnlyOn(u8),
     /// Never: there is nothing to draw (VRM animations), or file managers
     /// can't recognise the files (ZX Spectrum and Amstrad CPC screens).
     Never,
@@ -271,6 +275,14 @@ pub const WINDOWS: u8 = 4;
 pub const MACOS: u8 = 8;
 /// The Linux desktops, which share one desktop entry.
 pub const LINUX: u8 = KDE | GNOME;
+/// The desktops of the system this is built for.
+pub const HERE: u8 = if cfg!(windows) {
+    WINDOWS
+} else if cfg!(target_os = "macos") {
+    MACOS
+} else {
+    LINUX
+};
 
 //endregion
 
@@ -327,9 +339,15 @@ impl Format {
         self.thumbnails != Thumbs::Never
     }
 
-    /// Whether thumbnails are on when the user hasn't chosen.
-    pub fn thumbnails_by_default(&self) -> bool {
-        self.thumbnails == Thumbs::On
+    /// Whether thumbnails are on when the user hasn't chosen, on `desktops`
+    /// (bits of [`KDE`], [`GNOME`], [`WINDOWS`] and [`MACOS`]; [`HERE`]
+    /// for this system).
+    pub fn thumbnails_by_default(&self, desktops: u8) -> bool {
+        match self.thumbnails {
+            Thumbs::On => true,
+            Thumbs::OnlyOn(on) => on & desktops != 0,
+            Thumbs::Off | Thumbs::Never => false,
+        }
     }
 
     /// The Qt keys and MIME types, paired.
@@ -471,7 +489,7 @@ pub fn viewer_steps_to(file_name: &str) -> bool {
 /// The MIME types of the formats whose thumbnails are on by default, in
 /// table order: the system-wide thumbnailer's list.
 pub fn default_thumbnail_types() -> Vec<&'static str> {
-    FORMATS.iter().filter(|f| f.thumbnails_by_default()).flat_map(|f| f.listed_mime()).collect()
+    FORMATS.iter().filter(|f| f.thumbnails_by_default(LINUX)).flat_map(|f| f.listed_mime()).collect()
 }
 
 /// The MIME types the viewer is offered for in "Open with" on Linux

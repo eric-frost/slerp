@@ -12,6 +12,7 @@ const FORMATS_URL = '../../formats.json';
 const THUMBS = {
 	on: 'Thumbnails and the viewer.',
 	off: 'Opens in the viewer.  Thumbnails are off by default, since desktops already draw these; switch them on with <code>slerp associate</code>.',
+	'on in Windows': 'Thumbnails in Windows and the viewer.  Other desktops already draw these.',
 	none: 'Read for its animation, which the viewer plays on a character.  Nothing to draw as a thumbnail.',
 };
 

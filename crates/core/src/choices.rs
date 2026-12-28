@@ -9,7 +9,7 @@
 //! the formats switched off.
 
 use serde::{Deserialize, Serialize};
-use slerp_formats::{FORMATS, Format};
+use slerp_formats::{FORMATS, Format, HERE};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -78,8 +78,14 @@ impl Choices {
 
     /// Whether Slerp makes thumbnails of `format`.
     pub fn thumbnails(&self, format: &Format) -> bool {
+        self.thumbnails_on(format, HERE)
+    }
+
+    /// Whether Slerp makes thumbnails of `format` on `desktops` (bits of
+    /// `slerp_formats::WINDOWS` and the others), whose defaults differ.
+    pub fn thumbnails_on(&self, format: &Format, desktops: u8) -> bool {
         format.can_thumbnail()
-            && self.thumbnails.get(format.id).copied().unwrap_or_else(|| format.thumbnails_by_default())
+            && self.thumbnails.get(format.id).copied().unwrap_or_else(|| format.thumbnails_by_default(desktops))
     }
 
     /// Whether Slerp should be the default app for `format`.
@@ -98,7 +104,7 @@ impl Choices {
     /// the default.  Formats with nothing to draw stay off.
     pub fn set_thumbnails(&mut self, format: &Format, on: bool) {
         let on = on && format.can_thumbnail();
-        if on == format.thumbnails_by_default() {
+        if on == format.thumbnails_by_default(HERE) {
             self.thumbnails.remove(format.id);
         } else {
             self.thumbnails.insert(format.id.to_owned(), on);
@@ -146,7 +152,7 @@ impl Choices {
 pub fn thumbnails_wanted(kind: crate::Kind, path: &Path, choices: Option<&Path>) -> bool {
     let Some(format) = kind.format(path) else { return true };
     let Some(file) = choices.map(Path::to_path_buf).or_else(Choices::path) else {
-        return format.thumbnails_by_default();
+        return format.thumbnails_by_default(HERE);
     };
     static CACHE: Mutex<Option<(PathBuf, Option<SystemTime>, Choices)>> = Mutex::new(None);
     let modified = std::fs::metadata(&file).and_then(|m| m.modified()).ok();

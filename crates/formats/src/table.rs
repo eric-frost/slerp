@@ -64,6 +64,10 @@ const BASE: Format = Format {
 const PICTURE: Format =
     Format { category: Image, thumbnails: Thumbs::Off, others: KDE | GNOME | WINDOWS | MACOS, ..BASE };
 
+/// A picture that Windows has no thumbnails for, so Slerp's are on there.
+const PICTURE_WINDOWS_LACKS: Format =
+    Format { thumbnails: Thumbs::OnlyOn(WINDOWS), others: KDE | GNOME | MACOS, ..PICTURE };
+
 //endregion
 
 pub static FORMATS: &[Format] = &[
@@ -1398,7 +1402,9 @@ pub static FORMATS: &[Format] = &[
     | Documents       |
     └─────────────────╯*/
     // PDF, EPS and PostScript thumbnails stay off: KDE's gsthumbnail and
-    // GNOME's document thumbnailers make them.  Nothing on KDE previews
+    // GNOME's document thumbnailers make them.  Windows makes none of EPS,
+    // which often carries a picture of itself, so Slerp's are on there.
+    // Nothing on KDE previews
     // `application/illustrator`, which shared-mime-info gives `.ai` by name
     // whether the file is a PDF or PostScript inside.  Slerp is for
     // graphics, not documents, so it is offered in "Open with" for a
@@ -1430,7 +1436,7 @@ pub static FORMATS: &[Format] = &[
         name: "Encapsulated PostScript (EPS)",
         category: Drawing,
         mime: &[sys("image/x-eps", &["eps", "epsi", "epsf"])],
-        thumbnails: Thumbs::Off,
+        thumbnails: Thumbs::OnlyOn(WINDOWS),
         mac: Mac::System(&["com.adobe.encapsulated-postscript"]),
         others: KDE | GNOME,
         ..BASE
@@ -1709,7 +1715,7 @@ pub static FORMATS: &[Format] = &[
         mac: Mac::System(&["com.compuserve.gif"]),
         ..PICTURE
     },
-    Format { id: "apng", name: "Animated PNG", mime: &[extends("image/apng", &["apng"])], ..PICTURE },
+    Format { id: "apng", name: "Animated PNG", mime: &[extends("image/apng", &["apng"])], ..PICTURE_WINDOWS_LACKS },
     Format {
         id: "webp",
         name: "WebP image",
@@ -1741,7 +1747,7 @@ pub static FORMATS: &[Format] = &[
             sys("image/x-portable-anymap", &["pnm"]),
         ],
         mac: Mac::System(&["public.pbm"]),
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "jpeg2000",
@@ -1752,7 +1758,7 @@ pub static FORMATS: &[Format] = &[
             sys("image/x-jp2-codestream", &["j2c", "jpc", "j2k"]),
         ],
         mac: Mac::System(&["public.jpeg-2000"]),
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "jxl",
@@ -1786,14 +1792,20 @@ pub static FORMATS: &[Format] = &[
         ..PICTURE
     },
     Format { id: "bmp", name: "BMP image", mime: &[sys("image/bmp", &["bmp", "dib"])], open_with: false, ..PICTURE },
-    Format { id: "tga", name: "TGA image", mime: &[sys("image/x-tga", &["tga"])], open_with: false, ..PICTURE },
+    Format {
+        id: "tga",
+        name: "TGA image",
+        mime: &[sys("image/x-tga", &["tga"])],
+        open_with: false,
+        ..PICTURE_WINDOWS_LACKS
+    },
     Format {
         id: "pcx",
         name: "PCX image",
         mime: &[sys("image/vnd.zbrush.pcx", &["pcx"])],
         open_with: false,
-        others: KDE | WINDOWS,
-        ..PICTURE
+        others: KDE,
+        ..PICTURE_WINDOWS_LACKS
     },
     /*┌─────────────────────╮
     | Phase 23: 2D images |
@@ -1808,7 +1820,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/svg+xml", &["svg"]), sys("image/svg+xml-compressed", &["svgz", "svg.gz"])],
         mac: Mac::System(&["public.svg-image"]),
         others: KDE | GNOME | MACOS,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "psd",
@@ -1818,7 +1830,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[extends("image/vnd.adobe.photoshop", &["psd", "psb"])],
         mac: Mac::System(&["com.adobe.photoshop-image"]),
         others: KDE | MACOS,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "xcf",
@@ -1826,7 +1838,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/x-xcf", &["xcf"]), sys("image/x-compressed-xcf", &["xcf.gz", "xcf.bz2"])],
         mac: Mac::Import(&[uti_for("org.gimp.xcf", &["xcf"])]),
         others: KDE,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "krita",
@@ -1834,7 +1846,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("application/x-krita", &["kra", "krz"])],
         mac: Mac::Import(&[uti("org.kde.krita")]),
         others: KDE,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "openraster",
@@ -1842,7 +1854,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/openraster", &["ora"])],
         mac: Mac::Import(&[uti("org.openraster.ora")]),
         others: KDE,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "openexr",
@@ -1850,7 +1862,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/x-exr", &["exr"])],
         mac: Mac::System(&["com.ilm.openexr-image"]),
         others: KDE | GNOME | MACOS,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "qoi",
@@ -1858,7 +1870,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/qoi", &["qoi"])],
         mac: Mac::Import(&[uti("org.qoiformat.qoi")]),
         others: KDE | GNOME,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "icns",
@@ -1866,7 +1878,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/x-icns", &["icns"])],
         mac: Mac::System(&["com.apple.icns"]),
         others: KDE | MACOS,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "sgi",
@@ -1879,7 +1891,7 @@ pub static FORMATS: &[Format] = &[
         by_content: &["rgba", "bw", "int", "inta"],
         mac: Mac::System(&["com.sgi.sgi-image"]),
         others: KDE | MACOS,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "xpm",
@@ -1887,7 +1899,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/x-xpixmap", &["xpm"])],
         mac: Mac::Import(&[uti("org.x.xpm")]),
         others: KDE,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     Format {
         id: "xbm",
@@ -1895,7 +1907,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/x-xbitmap", &["xbm"])],
         mac: Mac::System(&["public.xbitmap-image"]),
         others: KDE,
-        ..PICTURE
+        ..PICTURE_WINDOWS_LACKS
     },
     /*┌─────────────────╮
     | Stored previews  |
@@ -2017,7 +2029,11 @@ pub static FORMATS: &[Format] = &[
             sys("application/vnd.apple.numbers", &["numbers"]),
         ],
         open_with: false,
-        mac: Mac::System(&["com.apple.iwork.keynote.key", "com.apple.iwork.pages.pages", "com.apple.iwork.numbers.numbers"]),
+        mac: Mac::System(&[
+            "com.apple.iwork.keynote.key",
+            "com.apple.iwork.pages.pages",
+            "com.apple.iwork.numbers.numbers",
+        ]),
         others: MACOS,
         ..BASE
     },

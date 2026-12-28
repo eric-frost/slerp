@@ -85,9 +85,11 @@ fn part(key: &str) -> Result<String, String> {
         let thumbnails = FORMATS.iter().filter(|f| f.thumbnails == Thumbs::On).count();
         let _ = writeln!(
             out,
-            "Slerp lists {} formats in {} categories.  File manager thumbnails are enabled by default for {thumbnails}.",
+            "Slerp lists {} formats in {} categories.  File manager thumbnails are enabled by default for {thumbnails}, \
+             and for {} more in Windows.",
             FORMATS.len(),
-            Category::ALL.len()
+            Category::ALL.len(),
+            FORMATS.iter().filter(|f| matches!(f.thumbnails, Thumbs::OnlyOn(_))).count()
         );
         return Ok(out);
     }
@@ -175,6 +177,8 @@ fn thumbs(t: Thumbs) -> &'static str {
     match t {
         Thumbs::On => "on",
         Thumbs::Off => "off",
+        // Windows is the only desktop with defaults of its own.
+        Thumbs::OnlyOn(_) => "on in Windows",
         Thumbs::Never => "none",
     }
 }

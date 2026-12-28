@@ -78,6 +78,16 @@ fn defaults_respect_better_previewers() {
             assert_eq!(f.qt, Qt::No, "{}: nothing to draw, so nothing for Qt", f.id);
         }
     }
+    // Thumbnails on for one desktop only are for one that has none.
+    for f in FORMATS {
+        if let Thumbs::OnlyOn(desktops) = f.thumbnails {
+            assert_eq!(f.others & desktops, 0, "{}: that desktop previews it already", f.id);
+        }
+    }
+    for id in ["psd", "xcf", "krita", "openexr", "tga", "svg"] {
+        let f = by_id(id).unwrap();
+        assert!(f.thumbnails_by_default(WINDOWS) && !f.thumbnails_by_default(LINUX | MACOS), "{id}");
+    }
     // The ordinary pictures stay off.
     for id in ["png", "jpeg", "gif", "webp", "avif", "heif", "jxl", "tiff", "bmp", "ico"] {
         assert_eq!(by_id(id).unwrap().thumbnails, Thumbs::Off, "{id}");
@@ -173,7 +183,7 @@ fn generated_lists_cover_the_table() {
         for m in f.mime.iter().filter(|m| m.origin != Origin::Alias) {
             let listed =
                 thumbnailer.contains(&format!("={};", m.name)) || thumbnailer.contains(&format!(";{};", m.name));
-            assert_eq!(listed, f.thumbnails_by_default(), "{} in the thumbnailer", m.name);
+            assert_eq!(listed, f.thumbnails_by_default(LINUX), "{} in the thumbnailer", m.name);
         }
     }
     let qt = generate::qt_json();
