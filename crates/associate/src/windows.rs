@@ -108,6 +108,11 @@ fn prog_ids() -> impl Iterator<Item = (String, &'static str)> {
     std::iter::once((PROG_ID.to_owned(), GENERAL_TYPE)).chain(formats.map(|f| (format_prog_id(f), f.name)))
 }
 
+/// Extensions no app of Windows opens, although one opens the format's other
+/// extensions (see [`slerp_formats::Format::viewers`]): compressed enhanced
+/// metafiles and an older name for JPEG XR.  Slerp is offered for them.
+const WITHOUT_AN_APP: [&str; 2] = ["emz", "hdp"];
+
 impl Selection {
     /// What `choices` ask for.  `.png` gets Slerp's (isolated) handler when
     /// 16-bit greyscale heightmaps are on: Explorer can't tell a heightmap
@@ -123,11 +128,10 @@ impl Selection {
                     }
                 }
             }
-            if f.offered_on(WINDOWS) || choices.open_by_default(f) {
-                for e in f.simple_extensions() {
-                    if !sel.open_with.contains(&e) {
-                        sel.open_with.push(e);
-                    }
+            let offered = f.offered_on(WINDOWS) || choices.open_by_default(f);
+            for e in f.simple_extensions() {
+                if (offered || WITHOUT_AN_APP.contains(&e)) && !sel.open_with.contains(&e) {
+                    sel.open_with.push(e);
                 }
             }
         }
@@ -647,9 +651,10 @@ mod tests {
         assert!(sel.thumbnails.contains(&"vsdx") && !sel.open_with.contains(&"vsdx"));
         // Paint opens metafiles and Photo Gallery JPEG XR.  Offering another
         // program makes Windows forget those defaults, so Slerp isn't offered.
-        for ext in ["wmf", "wmz", "emf", "emz", "jxr", "wdp", "hdp"] {
+        for ext in ["wmf", "wmz", "emf", "jxr", "wdp"] {
             assert!(!sel.open_with.contains(&ext), "{ext}");
         }
+        assert!(WITHOUT_AN_APP.iter().all(|e| sel.open_with.contains(e)));
         assert!(!sel.thumbnails.iter().chain(&sel.open_with).any(|e| e.contains('.')));
         let open = r"Software\Classes\.glb\OpenWithProgids";
         assert!(writes.iter().any(|w| w.key == open && w.name == "Slerp.glb" && w.data == Data::Empty));
