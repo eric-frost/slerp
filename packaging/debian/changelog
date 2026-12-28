@@ -1,3 +1,10 @@
+slerp (0.2.3-1) unstable; urgency=medium
+
+  * More rows of clips and contents fit in the side panel of small windows.
+  * Extract and Copy are above their options in the Contents panel.
+
+ -- Eric <9555559+eric-frost@users.noreply.github.com>  Mon, 28 Dec 2026 10:31:14 -0500
+
 slerp (0.2.2-1) unstable; urgency=medium
 
   * Space pauses playback after a slider is moved.

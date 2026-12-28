@@ -8,7 +8,7 @@ Windows 10 or 11, x64.
 
 1. Download [Slerp-Setup-windows-x64.exe](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-Setup-windows-x64.exe).
 2. Run the installer.  The installer is unsigned.  Edge and Windows may each [display a warning](troubleshooting.md#windows-blocks-the-installer) before it runs.
-3. Open Slerp from the Start menu or select **Open with > Slerp** in Explorer.
+3. Select **Launch Slerp** on the last page, or open Slerp later from the Start menu or with **Open with > Slerp** in Explorer.
 
 The installer adds Explorer thumbnails and installs Slerp for the current user.  It requires no administrator rights.  For manual installation, see the [Windows ZIP instructions](platforms.md#windows-zip).
 
@@ -34,24 +34,24 @@ Download the `slerp` package for the distribution and processor.  The separate [
 | Arch Linux | `-x86_64.pkg.tar.zst` | Use the tar archive |
 | Other distributions | `-linux-x86_64.tar.gz` | `-linux-aarch64.tar.gz` |
 
-Run the matching command in the download folder.  These examples use the x86_64 packages from [version 0.2.2](https://github.com/eric-frost/slerp/releases/tag/v0.2.2).  Substitute the downloaded filename for other versions or processors.
+Run the matching command in the download folder.  These examples use the x86_64 packages from [version 0.2.3](https://github.com/eric-frost/slerp/releases/tag/v0.2.3).  Substitute the downloaded filename for other versions or processors.
 
 **Debian and Ubuntu**
 
 ```sh
-sudo apt install ./slerp_0.2.2-1_amd64.deb
+sudo apt install ./slerp_0.2.3-1_amd64.deb
 ```
 
 **Fedora**
 
 ```sh
-sudo dnf install ./slerp-0.2.2-1.x86_64.rpm
+sudo dnf install ./slerp-0.2.3-1.x86_64.rpm
 ```
 
 **Arch Linux**
 
 ```sh
-sudo pacman -U ./slerp-0.2.2-1-x86_64.pkg.tar.zst
+sudo pacman -U ./slerp-0.2.3-1-x86_64.pkg.tar.zst
 ```
 
 **Other distributions**

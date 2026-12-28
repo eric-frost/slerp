@@ -52,7 +52,7 @@
     <div class="intro">
       <h1 id="hero-title">Slerp</h1>
       <p class="tagline">Thumbnails for the files your file manager doesn't preview.</p>
-      <p class="lede">Thumbnails and a viewer for about 200 formats: 3D models, GPU textures, HDR skies, game levels, Gaussian splats, voxels, retro art, CAD drawings and scans.  For Linux, Windows and macOS.  Open source, and 0.2.2 is its current release.</p>
+      <p class="lede">Thumbnails and a viewer for about 200 formats: 3D models, GPU textures, HDR skies, game levels, Gaussian splats, voxels, retro art, CAD drawings and scans.  For Linux, Windows and macOS.  Open source, and 0.2.3 is its current release.</p>
       <div class="actions">
         <a class="btn primary" href="#download">Install</a>
         <a class="btn" href="https://github.com/eric-frost/slerp">Source on GitHub</a>
@@ -67,7 +67,7 @@
     <li><b>About 200</b> formats in 16 categories</li>
     <li><b>3</b> operating systems: Linux, Windows 11, macOS</li>
     <li><b>38</b> fuzz targets for the file readers</li>
-    <li><b>0.2.2</b> the current release</li>
+    <li><b>0.2.3</b> the current release</li>
   </ul>
 </div>
 
@@ -226,26 +226,26 @@
   <div class="wrap">
     <p class="eyebrow">Downloads</p>
     <h2 id="install-title">Install</h2>
-    <p class="notice"><b>0.2.2 is the current release.</b>  Slerp is a young project with one developer, Eric, who vibe coded it: AI coding agents wrote all of the code from his descriptions, and he never looked at the code himself.  Most of the testing so far has been on one Linux laptop with KDE, a Windows 11 virtual machine and one Mac, so expect files it gets wrong.  Bug reports are welcome on <a href="https://github.com/eric-frost/slerp/issues">GitHub</a>, most of all with a file you are free to share.  The Windows and macOS builds aren't signed with a certificate, so both warn about them the first time; their cards below say how to get past the warning.</p>
+    <p class="notice"><b>0.2.3 is the current release.</b>  Slerp is a young project with one developer, Eric, who vibe coded it: AI coding agents wrote all of the code from his descriptions, and he never looked at the code himself.  Most of the testing so far has been on one Linux laptop with KDE, a Windows 11 virtual machine and one Mac, so expect files it gets wrong.  Bug reports are welcome on <a href="https://github.com/eric-frost/slerp/issues">GitHub</a>, most of all with a file you are free to share.  The Windows and macOS builds aren't signed with a certificate, so both warn about them the first time; their cards below say how to get past the warning.</p>
 
     <div class="installs">
       <article class="inst">
         <header><h3>Debian and Ubuntu</h3><span class="soon">x86_64, arm64</span></header>
         <p>Debian 12 or newer, Ubuntu 22.04 or newer.  The <a href="https://github.com/eric-frost/slerp/releases/latest">Releases page</a> has the program and an optional Qt plugin package for KDE.</p>
-        <pre><code>sudo apt install ./slerp_0.2.2-1_amd64.deb \
-  ./slerp-qt-plugin_0.2.2-1_amd64.deb</code></pre>
+        <pre><code>sudo apt install ./slerp_0.2.3-1_amd64.deb \
+  ./slerp-qt-plugin_0.2.3-1_amd64.deb</code></pre>
       </article>
       <article class="inst">
         <header><h3>Fedora</h3><span class="soon">x86_64, arm64</span></header>
         <p>The program and the optional Qt plugin, from the <a href="https://github.com/eric-frost/slerp/releases/latest">Releases page</a>.</p>
-        <pre><code>sudo dnf install ./slerp-0.2.2-1.x86_64.rpm \
-  ./slerp-qt-plugin-0.2.2-1.x86_64.rpm</code></pre>
+        <pre><code>sudo dnf install ./slerp-0.2.3-1.x86_64.rpm \
+  ./slerp-qt-plugin-0.2.3-1.x86_64.rpm</code></pre>
       </article>
       <article class="inst">
         <header><h3>Arch Linux</h3><span class="soon">x86_64</span></header>
         <p>The program and the optional Qt plugin, from the <a href="https://github.com/eric-frost/slerp/releases/latest">Releases page</a>.</p>
-        <pre><code>sudo pacman -U slerp-0.2.2-1-x86_64.pkg.tar.zst \
-  slerp-qt-plugin-0.2.2-1-x86_64.pkg.tar.zst</code></pre>
+        <pre><code>sudo pacman -U slerp-0.2.3-1-x86_64.pkg.tar.zst \
+  slerp-qt-plugin-0.2.3-1-x86_64.pkg.tar.zst</code></pre>
       </article>
       <article class="inst">
         <header><h3>Windows 10 and 11</h3><span class="soon">Not signed</span></header>
@@ -261,7 +261,7 @@
   open /Applications/Slerp.app</code></pre>
       </article>
     </div>
-    <p class="after">On other Linux distributions, unpack <code>slerp-0.2.2-linux-x86_64.tar.gz</code> from the <a href="https://github.com/eric-frost/slerp/releases/latest">Releases page</a> and run <code>sudo ./install.sh</code> in it; GNOME's file managers need <code>--prefix /usr</code>.  These file names are for x86_64; on arm64 they end in <code>arm64.deb</code>, <code>aarch64.rpm</code> and <code>aarch64.tar.gz</code>.  To build from source, see the <a href="https://github.com/eric-frost/slerp/blob/main/docs/building.md">build guide</a>.</p>
+    <p class="after">On other Linux distributions, unpack <code>slerp-0.2.3-linux-x86_64.tar.gz</code> from the <a href="https://github.com/eric-frost/slerp/releases/latest">Releases page</a> and run <code>sudo ./install.sh</code> in it; GNOME's file managers need <code>--prefix /usr</code>.  These file names are for x86_64; on arm64 they end in <code>arm64.deb</code>, <code>aarch64.rpm</code> and <code>aarch64.tar.gz</code>.  To build from source, see the <a href="https://github.com/eric-frost/slerp/blob/main/docs/building.md">build guide</a>.</p>
     <p class="after">Using Dolphin?  Run <code>slerp associate --apply</code> once, then restart Dolphin, so it lists Slerp among its preview plugins.</p>
   </div>
 </section>

@@ -110,7 +110,7 @@
       <div><dt>16</dt><dd>categories, from 3D models to retro computer art</dd></div>
       <div><dt>3</dt><dd>operating systems: Linux, Windows 11 and macOS</dd></div>
       <div><dt>38</dt><dd>fuzz targets that feed the readers broken files</dd></div>
-      <div><dt>0.2.2</dt><dd>the current version, an early release.</dd></div>
+      <div><dt>0.2.3</dt><dd>the current version, an early release.</dd></div>
     </dl>
   </div>
 </section>
@@ -374,7 +374,7 @@
     <div class="section-head">
       <p class="kicker">Install</p>
       <h2 id="install-title">Install Slerp.</h2>
-      <p>0.2.2 is the current release.  Its files are on the <a href="https://github.com/eric-frost/slerp/releases/latest">Releases page</a>, with their checksums in <code>SHA256SUMS</code>.  The Windows and Mac builds aren't signed with a certificate, so each warns the first time; the steps are below.</p>
+      <p>0.2.3 is the current release.  Its files are on the <a href="https://github.com/eric-frost/slerp/releases/latest">Releases page</a>, with their checksums in <code>SHA256SUMS</code>.  The Windows and Mac builds aren't signed with a certificate, so each warns the first time; the steps are below.</p>
     </div>
 
     <div class="install-card">
@@ -399,24 +399,24 @@
           <div class="step">
             <h3>Debian and Ubuntu</h3>
             <p>Debian 12 or newer, Ubuntu 22.04 or newer.  apt fetches what the packages need.</p>
-            <div class="code"><pre><code>sudo apt install ./slerp_0.2.2-1_amd64.deb \
-  ./slerp-qt-plugin_0.2.2-1_amd64.deb</code></pre><button type="button" class="copy">Copy</button></div>
+            <div class="code"><pre><code>sudo apt install ./slerp_0.2.3-1_amd64.deb \
+  ./slerp-qt-plugin_0.2.3-1_amd64.deb</code></pre><button type="button" class="copy">Copy</button></div>
           </div>
           <div class="step">
             <h3>Fedora</h3>
             <p>dnf fetches what the packages need.</p>
-            <div class="code"><pre><code>sudo dnf install ./slerp-0.2.2-1.x86_64.rpm \
-  ./slerp-qt-plugin-0.2.2-1.x86_64.rpm</code></pre><button type="button" class="copy">Copy</button></div>
+            <div class="code"><pre><code>sudo dnf install ./slerp-0.2.3-1.x86_64.rpm \
+  ./slerp-qt-plugin-0.2.3-1.x86_64.rpm</code></pre><button type="button" class="copy">Copy</button></div>
           </div>
           <div class="step">
             <h3>Arch Linux</h3>
             <p>x86_64 only.</p>
-            <div class="code"><pre><code>sudo pacman -U slerp-0.2.2-1-x86_64.pkg.tar.zst \
-  slerp-qt-plugin-0.2.2-1-x86_64.pkg.tar.zst</code></pre><button type="button" class="copy">Copy</button></div>
+            <div class="code"><pre><code>sudo pacman -U slerp-0.2.3-1-x86_64.pkg.tar.zst \
+  slerp-qt-plugin-0.2.3-1-x86_64.pkg.tar.zst</code></pre><button type="button" class="copy">Copy</button></div>
           </div>
           <div class="step">
             <h3>Other distributions</h3>
-            <p>Unpack <code>slerp-0.2.2-linux-x86_64.tar.gz</code> and run this in it.  It installs under <code>/usr/local</code>, and <code>--uninstall</code> removes it again.  GNOME's file managers need <code>--prefix /usr</code>, because their thumbnail sandbox sees only <code>/usr</code>.</p>
+            <p>Unpack <code>slerp-0.2.3-linux-x86_64.tar.gz</code> and run this in it.  It installs under <code>/usr/local</code>, and <code>--uninstall</code> removes it again.  GNOME's file managers need <code>--prefix /usr</code>, because their thumbnail sandbox sees only <code>/usr</code>.</p>
             <div class="code"><pre><code>sudo ./install.sh</code></pre><button type="button" class="copy">Copy</button></div>
           </div>
           <div class="step">
@@ -529,7 +529,7 @@ cargo build --release</code></pre><button type="button" class="copy">Copy</butto
       </details>
       <details>
         <summary>Who makes it, and how far along is it?</summary>
-        <p>One developer, Eric, who vibe coded it: AI coding agents wrote all of the code, the tests included, from his descriptions, and he never looked at the code himself.  Slerp is a young project, and 0.2.2 is its current release.  For many formats it reads only part of what the format can hold, and most of the testing so far has been on one Linux laptop with KDE, a Windows 11 virtual machine and one Mac, so expect files it gets wrong.  Bug reports are welcome on <a href="https://github.com/eric-frost/slerp/issues">GitHub</a>, most of all with a file you are free to share.</p>
+        <p>One developer, Eric, who vibe coded it: AI coding agents wrote all of the code, the tests included, from his descriptions, and he never looked at the code himself.  Slerp is a young project, and 0.2.3 is its current release.  For many formats it reads only part of what the format can hold, and most of the testing so far has been on one Linux laptop with KDE, a Windows 11 virtual machine and one Mac, so expect files it gets wrong.  Bug reports are welcome on <a href="https://github.com/eric-frost/slerp/issues">GitHub</a>, most of all with a file you are free to share.</p>
       </details>
       <details>
         <summary>Why the name?</summary>
@@ -543,7 +543,7 @@ cargo build --release</code></pre><button type="button" class="copy">Copy</butto
 <section class="closing" aria-labelledby="closing-title">
   <div class="wrap closing-inner">
     <h2 id="closing-title">Thumbnails and a viewer for graphics files.</h2>
-    <p>Open source and offline, for Linux, Windows and macOS.  0.2.2 is the current release.</p>
+    <p>Open source and offline, for Linux, Windows and macOS.  0.2.3 is the current release.</p>
     <div class="cta-row">
       <a class="btn btn-primary" href="#install" data-download>
         <svg viewBox="0 0 20 20" aria-hidden="true"><use href="#i-download"/></svg>
