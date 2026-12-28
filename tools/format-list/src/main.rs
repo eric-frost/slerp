@@ -10,7 +10,7 @@
 //! everything between the two is replaced.  The notes on what each reader
 //! covers sit between them and are left alone.
 
-use slerp_formats::{Category, FORMATS, Format, Thumbs};
+use slerp_formats::{Category, FORMATS, Format, MACOS, Thumbs, WINDOWS};
 use std::fmt::Write;
 use std::path::Path;
 
@@ -83,13 +83,17 @@ fn part(key: &str) -> Result<String, String> {
     let mut out = String::new();
     if key == "intro" {
         let thumbnails = FORMATS.iter().filter(|f| f.thumbnails == Thumbs::On).count();
+        let only_on = |desktop: u8| {
+            FORMATS.iter().filter(|f| matches!(f.thumbnails, Thumbs::OnlyOn(on) if on & desktop != 0)).count()
+        };
         let _ = writeln!(
             out,
             "Slerp lists {} formats in {} categories.  File manager thumbnails are enabled by default for {thumbnails}, \
-             and for {} more in Windows.",
+             for {} more in Windows and for {} more in macOS.",
             FORMATS.len(),
             Category::ALL.len(),
-            FORMATS.iter().filter(|f| matches!(f.thumbnails, Thumbs::OnlyOn(_))).count()
+            only_on(WINDOWS),
+            only_on(MACOS)
         );
         return Ok(out);
     }
@@ -177,7 +181,8 @@ fn thumbs(t: Thumbs) -> &'static str {
     match t {
         Thumbs::On => "on",
         Thumbs::Off => "off",
-        // Windows is the only desktop with defaults of its own.
+        // No format has defaults of its own on Linux or on macOS alone.
+        Thumbs::OnlyOn(on) if on & MACOS != 0 => "on in Windows and macOS",
         Thumbs::OnlyOn(_) => "on in Windows",
         Thumbs::Never => "none",
     }

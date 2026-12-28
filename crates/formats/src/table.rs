@@ -68,6 +68,10 @@ const PICTURE: Format =
 const PICTURE_WINDOWS_LACKS: Format =
     Format { thumbnails: Thumbs::OnlyOn(WINDOWS), others: KDE | GNOME | MACOS, ..PICTURE };
 
+/// A picture that neither Windows nor macOS has thumbnails for.
+const PICTURE_LINUX_ONLY: Format =
+    Format { thumbnails: Thumbs::OnlyOn(WINDOWS | MACOS), others: KDE | GNOME, ..PICTURE };
+
 //endregion
 
 pub static FORMATS: &[Format] = &[
@@ -1841,7 +1845,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/x-xcf", &["xcf"]), sys("image/x-compressed-xcf", &["xcf.gz", "xcf.bz2"])],
         mac: Mac::Import(&[uti_for("org.gimp.xcf", &["xcf"])]),
         others: KDE,
-        ..PICTURE_WINDOWS_LACKS
+        ..PICTURE_LINUX_ONLY
     },
     Format {
         id: "krita",
@@ -1849,7 +1853,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("application/x-krita", &["kra", "krz"])],
         mac: Mac::Import(&[uti("org.kde.krita")]),
         others: KDE,
-        ..PICTURE_WINDOWS_LACKS
+        ..PICTURE_LINUX_ONLY
     },
     Format {
         id: "openraster",
@@ -1857,7 +1861,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/openraster", &["ora"])],
         mac: Mac::Import(&[uti("org.openraster.ora")]),
         others: KDE,
-        ..PICTURE_WINDOWS_LACKS
+        ..PICTURE_LINUX_ONLY
     },
     Format {
         id: "openexr",
@@ -1873,7 +1877,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/qoi", &["qoi"])],
         mac: Mac::Import(&[uti("org.qoiformat.qoi")]),
         others: KDE | GNOME,
-        ..PICTURE_WINDOWS_LACKS
+        ..PICTURE_LINUX_ONLY
     },
     Format {
         id: "icns",
@@ -1902,7 +1906,7 @@ pub static FORMATS: &[Format] = &[
         mime: &[sys("image/x-xpixmap", &["xpm"])],
         mac: Mac::Import(&[uti("org.x.xpm")]),
         others: KDE,
-        ..PICTURE_WINDOWS_LACKS
+        ..PICTURE_LINUX_ONLY
     },
     Format {
         id: "xbm",

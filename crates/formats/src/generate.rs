@@ -157,24 +157,46 @@ fn uti_tags(format: &'static Format, uti: &'static Uti) -> (Vec<&'static str>, O
     (exts, Some(mime))
 }
 
+/// Adds `id` to the document type called `name`, unless one has it already.
+fn add_type(types: &mut Vec<(&'static str, Vec<&'static str>)>, name: &'static str, id: &'static str) {
+    if types.iter().any(|(_, ids)| ids.contains(&id)) {
+        return;
+    }
+    match types.iter_mut().find(|(n, _)| *n == name) {
+        Some((_, ids)) => ids.push(id),
+        None => types.push((name, vec![id])),
+    }
+}
+
+/// One entry of the app's CFBundleDocumentTypes.
+fn document_type(out: &mut String, name: &str, rank: &str, ids: &[&str]) {
+    let _ = writeln!(out, "\t\t<dict>\n\t\t\t<key>CFBundleTypeName</key>\n\t\t\t<string>{}</string>", xml_escape(name));
+    out.push_str("\t\t\t<key>CFBundleTypeRole</key>\n\t\t\t<string>Viewer</string>\n");
+    let _ = writeln!(out, "\t\t\t<key>LSHandlerRank</key>\n\t\t\t<string>{rank}</string>");
+    out.push_str("\t\t\t<key>LSItemContentTypes</key>\n\t\t\t<array>\n");
+    for id in ids {
+        let _ = writeln!(out, "\t\t\t\t<string>{id}</string>");
+    }
+    out.push_str("\t\t\t</array>\n\t\t</dict>\n");
+}
+
 /// The app's Info.plist (`@VERSION@` is filled in by `tools/macos-app.sh`).
 pub fn info_plist() -> String {
-    let mut own: Vec<&str> = Vec::new();
-    let mut system: Vec<&str> = Vec::new();
+    // Finder's Kind column shows the name of the document type that claims a
+    // file, so each format has its own.  A UTI that several formats share goes
+    // to the first of them, as in `imports`.
+    let mut own: Vec<(&str, Vec<&str>)> = Vec::new();
+    let mut system: Vec<(&str, Vec<&str>)> = Vec::new();
     for f in FORMATS.iter().filter(|f| f.offered_on(crate::MACOS)) {
         match f.mac {
             Mac::Import(list) => {
                 for u in list {
-                    if !own.contains(&u.id) {
-                        own.push(u.id);
-                    }
+                    add_type(&mut own, if u.description.is_empty() { f.name } else { u.description }, u.id);
                 }
             }
             Mac::System(ids) => {
                 for id in ids {
-                    if !system.contains(id) {
-                        system.push(id);
-                    }
+                    add_type(&mut system, f.name, id);
                 }
             }
             Mac::None => {}
@@ -236,41 +258,15 @@ pub fn info_plist() -> String {
 	-->
 	<key>CFBundleDocumentTypes</key>
 	<array>
-		<dict>
-			<key>CFBundleTypeName</key>
-			<string>Game or 3D asset</string>
-			<key>CFBundleTypeRole</key>
-			<string>Viewer</string>
-			<key>LSHandlerRank</key>
-			<string>Default</string>
-			<key>LSItemContentTypes</key>
-			<array>
 "#,
     );
-    for id in &own {
-        let _ = writeln!(out, "\t\t\t\t<string>{id}</string>");
+    for (types, rank) in [(&own, "Default"), (&system, "Alternate")] {
+        for (name, ids) in types {
+            document_type(&mut out, name, rank, ids);
+        }
     }
     out.push_str(
-        r#"			</array>
-		</dict>
-		<dict>
-			<key>CFBundleTypeName</key>
-			<string>Model, texture or image</string>
-			<key>CFBundleTypeRole</key>
-			<string>Viewer</string>
-			<key>LSHandlerRank</key>
-			<string>Alternate</string>
-			<key>LSItemContentTypes</key>
-			<array>
-"#,
-    );
-    for id in &system {
-        let _ = writeln!(out, "\t\t\t\t<string>{id}</string>");
-    }
-    out.push_str(
-        r#"			</array>
-		</dict>
-	</array>
+        r#"	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 "#,
