@@ -1,8 +1,9 @@
 //! Windows: registering Slerp with Explorer for the current user, without
 //! administrator rights: the thumbnail handler's COM classes, the handler
-//! key for each extension whose thumbnails the user wants from Slerp, a
-//! ProgID that puts the viewer in "Open with", and the capabilities that
-//! list Slerp in Settings > Default apps.
+//! key for each extension whose thumbnails the user wants from Slerp,
+//! ProgIDs that put the viewer in "Open with" and name each format in
+//! Explorer's Type column, and the capabilities that list Slerp in
+//! Settings > Default apps.
 //!
 //! Everything lives under `HKEY_CURRENT_USER\Software`, which Windows merges
 //! over the machine-wide classes, so the user's entries win and removing
@@ -22,7 +23,7 @@
 //! all come through here.
 
 use slerp_core::choices::Choices;
-use slerp_formats::FORMATS;
+use slerp_formats::{FORMATS, Format, WINDOWS};
 
 /// The thumbnail handler's class id.  It runs in Explorer's own process
 /// (`DisableProcessIsolation`), the only way Explorer hands a handler the
@@ -40,8 +41,16 @@ pub const ISOLATED_CLSID: &str = "{7D3362EB-7B17-4B74-879A-444C3B2B23A8}";
 /// interface id): an extension's `ShellEx\{this}` key names its handler.
 pub const THUMBNAIL_HANDLER_KEY: &str = "{e357fccd-a995-4576-b01f-234630154e96}";
 
-/// The ProgID that offers the viewer in "Open with".
+/// The ProgID of extensions that several formats share, which has a general
+/// description.  Slerp 0.2.1 and earlier used it for every extension, so it
+/// is always registered: a default app chosen then names it.
 pub const PROG_ID: &str = "Slerp.Asset";
+
+/// What [`PROG_ID`]'s files are called.
+const GENERAL_TYPE: &str = "Game or 3D asset";
+
+/// What every ProgID of Slerp's starts with.
+const PROG_ID_PREFIX: &str = "Slerp.";
 
 /// Where the classes live inside `HKEY_CURRENT_USER`.
 const CLASSES: &str = r"Software\Classes";
@@ -70,6 +79,35 @@ pub struct Selection {
     pub open_with: Vec<&'static str>,
 }
 
+/// The extensions Explorer asks for `format`'s thumbnails by.  The formats of
+/// data PNGs have none of their own.
+fn thumbnail_extensions(format: &Format) -> Vec<&'static str> {
+    if matches!(format.id, "png-16bit" | "heightmap") { vec!["png"] } else { format.simple_extensions() }
+}
+
+/// The ProgID and description of a format: `Slerp.glb`, "glTF binary model (GLB)".
+/// Explorer shows the description in its Type column when Slerp opens the
+/// file.
+fn format_prog_id(format: &Format) -> String {
+    format!("{PROG_ID_PREFIX}{}", format.id.replace('-', ""))
+}
+
+/// The ProgID for `.ext`: its format's, or the general one when several
+/// formats share it, since only the content tells those apart.
+pub fn prog_id(ext: &str) -> String {
+    let mut formats = FORMATS.iter().filter(|f| f.simple_extensions().contains(&ext));
+    match (formats.next(), formats.next()) {
+        (Some(only), None) => format_prog_id(only),
+        _ => PROG_ID.to_owned(),
+    }
+}
+
+/// Every ProgID with its description.
+fn prog_ids() -> impl Iterator<Item = (String, &'static str)> {
+    let formats = FORMATS.iter().filter(|f| !f.simple_extensions().is_empty());
+    std::iter::once((PROG_ID.to_owned(), GENERAL_TYPE)).chain(formats.map(|f| (format_prog_id(f), f.name)))
+}
+
 impl Selection {
     /// What `choices` ask for.  `.png` gets Slerp's (isolated) handler when
     /// 16-bit greyscale heightmaps are on: Explorer can't tell a heightmap
@@ -78,15 +116,14 @@ impl Selection {
     pub fn from_choices(choices: &Choices) -> Selection {
         let mut sel = Selection::default();
         for f in FORMATS {
-            if choices.thumbnails(f) {
-                let exts = if f.id == "png-16bit" { vec!["png"] } else { f.simple_extensions() };
-                for e in exts {
+            if choices.thumbnails_on(f, WINDOWS) {
+                for e in thumbnail_extensions(f) {
                     if !sel.thumbnails.contains(&e) {
                         sel.thumbnails.push(e);
                     }
                 }
             }
-            if f.offered_on(slerp_formats::WINDOWS) || choices.open_by_default(f) {
+            if f.offered_on(WINDOWS) || choices.open_by_default(f) {
                 for e in f.simple_extensions() {
                     if !sel.open_with.contains(&e) {
                         sel.open_with.push(e);
@@ -101,7 +138,7 @@ impl Selection {
     pub fn everything() -> Selection {
         let mut sel = Selection::default();
         for f in FORMATS {
-            for e in f.simple_extensions().into_iter().chain(if f.id == "png-16bit" { Some("png") } else { None }) {
+            for e in thumbnail_extensions(f) {
                 if !sel.thumbnails.contains(&e) {
                     sel.thumbnails.push(e);
                 }
@@ -173,18 +210,20 @@ pub fn writes(dll: &str, viewer: &str, sel: &Selection) -> Vec<Write> {
         }
     }
 
-    // 2. The ProgID behind "Open with".  Thumbnails come from the
-    //    extensions' own keys, which Explorer still reads when Slerp
-    //    is made the default program.
-    let prog = format!(r"{CLASSES}\{PROG_ID}");
-    set(prog.clone(), "", text("Game or 3D asset"));
-    set(prog.clone(), "FriendlyTypeName", text("Game or 3D asset"));
-    // No badge on thumbnails: without it Explorer stamps the associated
-    // program's icon in the corner, a blank window for these types.
-    set(prog.clone(), "TypeOverlay", text(""));
-    set(format!(r"{prog}\Application"), "ApplicationName", text("Slerp"));
-    set(format!(r"{prog}\shell\open"), "FriendlyAppName", text("Slerp"));
-    set(format!(r"{prog}\shell\open\command"), "", Data::String(format!("\"{viewer}\" view \"%1\"")));
+    // 2. The ProgIDs behind "Open with", one per format.  Thumbnails come
+    //    from the extensions' own keys, which Explorer still reads when
+    //    Slerp is made the default program.
+    for (id, description) in prog_ids() {
+        let prog = format!(r"{CLASSES}\{id}");
+        set(prog.clone(), "", text(description));
+        set(prog.clone(), "FriendlyTypeName", text(description));
+        // No badge on thumbnails: without it Explorer stamps the associated
+        // program's icon in the corner, a blank window for these types.
+        set(prog.clone(), "TypeOverlay", text(""));
+        set(format!(r"{prog}\Application"), "ApplicationName", text("Slerp"));
+        set(format!(r"{prog}\shell\open"), "FriendlyAppName", text("Slerp"));
+        set(format!(r"{prog}\shell\open\command"), "", Data::String(format!("\"{viewer}\" view \"%1\"")));
+    }
     // "Open with" names a program by its FriendlyAppName here when the
     // executable carries no version information.
     if let Some(exe) = file_name(viewer) {
@@ -196,7 +235,7 @@ pub fn writes(dll: &str, viewer: &str, sel: &Selection) -> Vec<Write> {
         set(handler_key(ext), "", text(handler_for(ext)));
     }
     for ext in &sel.open_with {
-        set(format!(r"{CLASSES}\.{ext}\OpenWithProgids"), PROG_ID, Data::Empty);
+        set(format!(r"{CLASSES}\.{ext}\OpenWithProgids"), &prog_id(ext), Data::Empty);
     }
 
     // 4. Settings > Default apps: Slerp's capabilities and the types it
@@ -204,10 +243,23 @@ pub fn writes(dll: &str, viewer: &str, sel: &Selection) -> Vec<Write> {
     set(CAPABILITIES.into(), "ApplicationName", text(APP_NAME));
     set(CAPABILITIES.into(), "ApplicationDescription", text("Thumbnails and a viewer for game and 3D asset files"));
     for ext in &sel.open_with {
-        set(format!(r"{CAPABILITIES}\FileAssociations"), &format!(".{ext}"), text(PROG_ID));
+        set(format!(r"{CAPABILITIES}\FileAssociations"), &format!(".{ext}"), Data::String(prog_id(ext)));
     }
     set(REGISTERED_APPLICATIONS.into(), APP_NAME, text(CAPABILITIES));
     out
+}
+
+/// The "Open with" entries of Slerp 0.2.1 and earlier, whose one ProgID gives
+/// way to the format's own: two entries would offer Slerp twice.
+pub fn old_entries(sel: &Selection) -> Vec<Removal> {
+    let replaced = sel.open_with.iter().filter(|e| prog_id(e) != PROG_ID);
+    replaced
+        .map(|ext| Removal::Value {
+            key: format!(r"{CLASSES}\.{ext}\OpenWithProgids"),
+            name: PROG_ID.into(),
+            equals: None,
+        })
+        .collect()
 }
 
 /// The steps that undo `writes` for `sel`'s extensions (and, with
@@ -226,7 +278,9 @@ pub fn removals(viewer: &str, sel: &Selection, everything: bool) -> Vec<Removal>
     }
     for ext in &sel.open_with {
         let open_with = format!(r"{CLASSES}\.{ext}\OpenWithProgids");
-        out.push(Removal::Value { key: open_with.clone(), name: PROG_ID.into(), equals: None });
+        for name in [prog_id(ext), PROG_ID.to_owned()] {
+            out.push(Removal::Value { key: open_with.clone(), name, equals: None });
+        }
         out.push(Removal::KeyIfEmpty(open_with));
         out.push(Removal::Value {
             key: format!(r"{CAPABILITIES}\FileAssociations"),
@@ -241,7 +295,9 @@ pub fn removals(viewer: &str, sel: &Selection, everything: bool) -> Vec<Removal>
             out.push(Removal::Value { key: app.clone(), name: "FriendlyAppName".into(), equals: None });
             out.push(Removal::KeyIfEmpty(app));
         }
-        out.push(Removal::Tree(format!(r"{CLASSES}\{PROG_ID}")));
+        for (id, _) in prog_ids() {
+            out.push(Removal::Tree(format!(r"{CLASSES}\{id}")));
+        }
         out.push(Removal::Tree(format!(r"{CLASSES}\CLSID\{THUMBNAIL_CLSID}")));
         out.push(Removal::Tree(format!(r"{CLASSES}\CLSID\{ISOLATED_CLSID}")));
         out.push(Removal::Value { key: REGISTERED_APPLICATIONS.into(), name: APP_NAME.into(), equals: None });
@@ -280,8 +336,13 @@ pub use self::windows_impl::*;
 mod windows_impl {
     use super::*;
     use crate::{Record, Report, Status};
+    use std::os::windows::process::CommandExt;
     use std::path::{Path, PathBuf};
-    use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
+    use windows::Win32::UI::Shell::{
+        ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_FRIENDLYAPPNAME, AssocQueryStringW, SHCNE_ASSOCCHANGED, SHCNF_IDLIST,
+        SHChangeNotify,
+    };
+    use windows::core::{HSTRING, PWSTR};
     use windows_registry::{CLASSES_ROOT, CURRENT_USER, Type};
 
     /// Where Slerp is installed: the thumbnail handler DLL and the viewer's
@@ -351,6 +412,7 @@ mod windows_impl {
             }
         }
         if !dry_run {
+            apply_removals(&old_entries(&sel));
             for w in writes(&dll, &viewer, &sel) {
                 if let Err(e) = apply_write(&w) {
                     report.note(format!("couldn't write {}\\{}: {e}", w.key, w.name));
@@ -365,7 +427,7 @@ mod windows_impl {
         ));
         if FORMATS.iter().any(|f| choices.open_by_default(f)) {
             report.note(
-                "Windows lets only its own Settings choose default apps: pick Slerp for these types in Settings > Apps > Default apps > Slerp (`slerp associate --default on` opens it).",
+                "To open files in Slerp by default, choose it for each type in Settings > Apps > Default apps > Slerp.  Windows does not let programs change this.",
             );
         }
         report
@@ -395,15 +457,8 @@ mod windows_impl {
         FORMATS
             .iter()
             .map(|f| {
-                let ext = f.simple_extensions().first().copied();
-                let thumbnails_by = ext.and_then(|e| {
-                    let clsid = read_root_string(&format!(r".{e}\ShellEx\{THUMBNAIL_HANDLER_KEY}"), "")?;
-                    if is_ours(&clsid) {
-                        return Some("Slerp".into());
-                    }
-                    Some(read_root_string(&format!(r"CLSID\{clsid}"), "").unwrap_or(clsid))
-                });
-                let opens_with = ext.and_then(default_program);
+                let thumbnails_by = thumbnail_extensions(f).first().and_then(|e| thumbnailer(e, choices.thumbnails(f)));
+                let opens_with = thumbnail_extensions(f).first().and_then(|e| default_program(e));
                 Status {
                     format: f,
                     thumbnails: choices.thumbnails(f),
@@ -418,36 +473,72 @@ mod windows_impl {
             .collect()
     }
 
-    /// The program that opens `.ext`: the one the user chose, else the
-    /// machine's, else the only one offered under "Open with", which Windows
-    /// uses without asking.
-    fn default_program(ext: &str) -> Option<String> {
-        let choice = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.{ext}\UserChoice");
-        let prog = CURRENT_USER
-            .open(&choice)
-            .ok()
-            .and_then(|k| k.get_string("ProgId").ok())
-            .or_else(|| read_root_string(&format!(".{ext}"), "").filter(|p| !p.is_empty()))
-            .or_else(|| only_open_with(ext))?;
-        if prog == PROG_ID {
-            return Some("Slerp".into());
+    /// What makes the thumbnails of a format with the extension `.ext`, where
+    /// Explorer looks: the extension, its system file association, then its
+    /// perceived type's.  `wanted` is whether Slerp makes the format's: its
+    /// handler leaves the others to Windows (ordinary PNGs) or their icon.
+    fn thumbnailer(ext: &str, wanted: bool) -> Option<String> {
+        let handler = |key: &str| {
+            let clsid = read_root_string(&format!(r"{key}\ShellEx\{THUMBNAIL_HANDLER_KEY}"), "")?;
+            (!clsid.is_empty()).then_some(clsid)
+        };
+        let system = || {
+            handler(&format!(r"SystemFileAssociations\.{ext}")).or_else(|| {
+                let perceived = read_root_string(&format!(".{ext}"), "PerceivedType")?;
+                handler(&format!(r"SystemFileAssociations\{perceived}"))
+            })
+        };
+        let clsid = match handler(&format!(".{ext}")) {
+            Some(clsid) if is_ours(&clsid) && wanted => return Some("Slerp".into()),
+            Some(clsid) if is_ours(&clsid) && ext != "png" => return None,
+            Some(clsid) if !is_ours(&clsid) => clsid,
+            _ => system()?,
+        };
+        // Windows' own handlers are DLLs in its folder, with technical names.
+        let server = read_root_string(&format!(r"CLSID\{clsid}\InprocServer32"), "").unwrap_or_default();
+        let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()).to_lowercase();
+        let server = server.trim_matches('"').to_lowercase().replace("%systemroot%", &windows);
+        if server.starts_with(&windows) {
+            return Some("Windows".into());
         }
-        Some(read_root_string(&prog, "FriendlyTypeName").or_else(|| read_root_string(&prog, "")).unwrap_or(prog))
+        let name = read_root_string(&format!(r"CLSID\{clsid}"), "").filter(|n| !n.is_empty() && !n.starts_with('@'));
+        Some(name.unwrap_or_else(|| "another program".into()))
     }
 
-    /// The program under "Open with" for `.ext`, when there is exactly one.
-    fn only_open_with(ext: &str) -> Option<String> {
-        let key = CLASSES_ROOT.open(format!(r".{ext}\OpenWithProgids")).ok()?;
-        let mut programs = key.values().ok()?.map(|(name, _)| name).filter(|name| !name.is_empty());
-        let only = programs.next()?;
-        programs.next().is_none().then_some(only)
+    /// The name of the program that opens `.ext` on a double-click, as Windows
+    /// shows it, or `None` when Windows asks which to use.
+    fn default_program(ext: &str) -> Option<String> {
+        let mut name = [0u16; 512];
+        let mut len = name.len() as u32;
+        // SAFETY: the buffer is valid for `len` characters, and the strings
+        // outlive the call.
+        let result = unsafe {
+            AssocQueryStringW(
+                ASSOCF_INIT_IGNOREUNKNOWN,
+                ASSOCSTR_FRIENDLYAPPNAME,
+                &HSTRING::from(format!(".{ext}")),
+                None,
+                Some(PWSTR(name.as_mut_ptr())),
+                &mut len,
+            )
+        };
+        result.ok().ok()?;
+        let name: Vec<u16> = name.into_iter().take_while(|c| *c != 0).collect();
+        Some(String::from_utf16_lossy(&name)).filter(|n| !n.is_empty())
     }
 
-    /// Opens Settings > Default apps on Slerp's page.
+    /// Opens Settings > Default apps on Slerp's page.  The address is quoted
+    /// because Explorer splits its arguments at `=`, and then opens the
+    /// Documents folder instead.
     pub fn open_default_apps_settings() {
         let _ = std::process::Command::new("explorer.exe")
-            .arg(format!("ms-settings:defaultapps?registeredAppUser={APP_NAME}"))
+            .raw_arg(format!("\"ms-settings:defaultapps?registeredAppUser={APP_NAME}\""))
             .spawn();
+    }
+
+    /// Whether Slerp's thumbnail handler is registered for this user.
+    pub fn is_registered() -> bool {
+        CURRENT_USER.open(format!(r"{CLASSES}\CLSID\{THUMBNAIL_CLSID}")).is_ok()
     }
 
     fn is_ours(clsid: &str) -> bool {
@@ -540,7 +631,11 @@ mod tests {
     fn the_defaults_register_every_thumbnail_extension_and_open_with() {
         let sel = Selection::from_choices(&Choices::default());
         let writes = writes(DLL, VIEWER, &sel);
-        for ext in ["glb", "ktx2", "dds", "png", "fbx", "wad", "pk3", "fits", "xnb", "dna", "3dm", "bsp", "map"] {
+        // The last few are pictures only Windows has no thumbnails for.
+        for ext in [
+            "glb", "ktx2", "dds", "png", "fbx", "wad", "pk3", "fits", "xnb", "dna", "3dm", "bsp", "map", "psd", "exr",
+            "tga", "kra",
+        ] {
             let registered = writes.iter().any(|w| w.key == handler_key(ext));
             // .map is confirmed by content only, never claimed by name.
             assert_eq!(registered, ext != "map", "{ext}");
@@ -552,7 +647,7 @@ mod tests {
         assert!(sel.thumbnails.contains(&"vsdx") && !sel.open_with.contains(&"vsdx"));
         assert!(!sel.thumbnails.iter().chain(&sel.open_with).any(|e| e.contains('.')));
         let open = r"Software\Classes\.glb\OpenWithProgids";
-        assert!(writes.iter().any(|w| w.key == open && w.name == PROG_ID && w.data == Data::Empty));
+        assert!(writes.iter().any(|w| w.key == open && w.name == "Slerp.glb" && w.data == Data::Empty));
         assert!(writes.iter().any(|w| w.key == r"Software\RegisteredApplications" && w.name == APP_NAME));
     }
 
@@ -562,6 +657,8 @@ mod tests {
         c.set_thumbnails(slerp_formats::by_id("glb").unwrap(), false);
         c.set_thumbnails(slerp_formats::by_id("gif").unwrap(), true);
         c.set_thumbnails(slerp_formats::by_id("png-16bit").unwrap(), false);
+        assert!(Selection::from_choices(&c).thumbnails.contains(&"png"), "named heightmaps are still on");
+        c.set_thumbnails(slerp_formats::by_id("heightmap").unwrap(), false);
         let sel = Selection::from_choices(&c);
         assert!(
             !sel.thumbnails.contains(&"glb") && sel.thumbnails.contains(&"gif") && !sel.thumbnails.contains(&"png")
@@ -585,6 +682,26 @@ mod tests {
         let command = writes.iter().find(|w| w.key.ends_with(r"shell\open\command")).unwrap();
         assert_eq!(command.data, Data::String(format!("\"{VIEWER}\" view \"%1\"")));
         assert!(writes.iter().any(|w| w.key == r"Software\Classes\Applications\slerpw.exe"));
+    }
+
+    #[test]
+    fn each_format_has_a_type_name_and_old_entries_go() {
+        assert_eq!((prog_id("glb"), prog_id("psd")), ("Slerp.glb".into(), "Slerp.psd".into()));
+        // Two formats share .art, so its name stays general.
+        assert_eq!(prog_id("art"), PROG_ID);
+        let mut ids = std::collections::HashSet::new();
+        for (id, name) in prog_ids() {
+            // Windows allows 39 letters, digits and periods.
+            assert!(id.len() <= 39 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '.'), "{id}");
+            assert!(!name.is_empty() && ids.insert(id.clone()), "{id}");
+        }
+        let sel = Selection { thumbnails: Vec::new(), open_with: vec!["glb", "art"] };
+        let writes = writes(DLL, VIEWER, &sel);
+        let name = writes.iter().find(|w| w.key == r"Software\Classes\Slerp.glb" && w.name == "FriendlyTypeName");
+        assert_eq!(name.unwrap().data, Data::String(slerp_formats::by_id("glb").unwrap().name.into()));
+        let glb = r"Software\Classes\.glb\OpenWithProgids";
+        let old = Removal::Value { key: glb.into(), name: PROG_ID.into(), equals: None };
+        assert_eq!(old_entries(&sel), [old]);
     }
 
     #[test]

@@ -445,6 +445,10 @@ impl FileTypes {
             slerp_associate::windows::open_default_apps_settings();
         }
         self.finish(result, "Applied");
+        #[cfg(windows)]
+        if new_default && let Some((text, false)) = &mut self.message {
+            *text = "Applied.  Settings is open at Default apps, where you choose Slerp for each type.".into();
+        }
         self.saved = self.edit.clone();
     }
 
