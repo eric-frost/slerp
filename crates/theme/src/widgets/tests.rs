@@ -423,3 +423,43 @@ fn tree_clicks_with_modifiers_and_on_arrows() {
 }
 
 //endregion
+
+#[test]
+fn a_rows_name_comes_before_its_columns() {
+    use super::tree::columns_that_fit;
+    assert_eq!(columns_that_fit(300.0, 80.0, 64.0, 84.0), (true, true), "all of it fits");
+    assert_eq!(columns_that_fit(180.0, 70.0, 64.0, 84.0), (false, true), "the kind gives way first");
+    assert_eq!(columns_that_fit(150.0, 90.0, 64.0, 84.0), (false, false), "then the detail");
+    assert_eq!(
+        columns_that_fit(300.0, 900.0, 64.0, 84.0),
+        (false, true),
+        "a very long name leaves room for the detail"
+    );
+}
+
+#[test]
+fn a_list_tells_which_row_has_the_focus() {
+    let w = Window::new();
+    let mut row = None;
+    let mut rect = Rect::NOTHING;
+    let mut show = |events: Vec<Event>| {
+        w.frame(events, |ui| {
+            let mut list = List::new(ui, "focus");
+            for i in 0..3 {
+                let r = list.row(ui, i, i == 0, format!("row {i}"));
+                if i == 1 {
+                    rect = r.rect;
+                }
+            }
+            row = list.focused_row(ui);
+            list.finish(ui);
+        });
+        (row, rect)
+    };
+    show(Vec::new());
+    let (before, rect) = show(Vec::new());
+    assert_eq!(before, None);
+    let (after, _) = show(click(rect.center()));
+    assert!(after.is_some());
+    assert_eq!(after, w.focused());
+}

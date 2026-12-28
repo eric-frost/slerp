@@ -12,7 +12,9 @@
 //! demand by a closure, so a hundred thousand rows cost only the ones in view.
 
 use super::keys;
-use egui::{Align2, Event, FontId, Key, Rect, Response, Sense, Stroke, TextStyle, Ui, pos2, vec2};
+use egui::text::{LayoutJob, TextWrapping};
+use egui::{Color32, Event, FontId, Galley, Key, Rect, Response, Sense, Stroke, TextStyle, Ui, pos2, vec2};
+use std::sync::Arc;
 
 /// What to draw for one row.
 #[derive(Clone, Debug, Default)]
@@ -22,9 +24,11 @@ pub struct TreeRow {
     pub label: String,
     /// `Some(open)` for a folder (a row with children).
     pub folder: Option<bool>,
-    /// Weak text in a column before the right edge (a kind).
+    /// Weak text in a column before the right edge (a kind).  It is left out
+    /// of a row whose label needs the room.
     pub kind: String,
-    /// Weak text in a column before the size (a mesh's triangles).
+    /// Weak text in a column before the size (a mesh's triangles).  It is
+    /// left out after the kind when the label needs still more room.
     pub detail: String,
     /// Weak text at the right edge: bytes, or empty when not known.  The
     /// column takes no room while no row in view has one.
@@ -84,6 +88,25 @@ pub struct TreeOutput {
 /// Width of the folder arrow's column and of one level of indentation.
 const ARROW: f32 = 16.0;
 const INDENT: f32 = 16.0;
+
+/// Space between a row's label and the columns after it.
+const LABEL_GAP: f32 = 12.0;
+
+/// Which of a row's columns fit beside its label, as (kind, detail), given
+/// their widths and the room from the label's start to the size column.  A
+/// row's name says the most about it, so the label gets what it needs, up to
+/// 60% of the room, and the kind and then the detail give way.
+pub(super) fn columns_that_fit(room: f32, label: f32, kind: f32, detail: f32) -> (bool, bool) {
+    let need = label.min(room * 0.6) + LABEL_GAP;
+    if need + kind + detail <= room { (true, true) } else { (false, need + detail <= room) }
+}
+
+/// `text` on one line, ending in an ellipsis when it is wider than `width`.
+fn elided(painter: &egui::Painter, text: &str, font: &FontId, color: Color32, width: f32) -> Arc<Galley> {
+    let mut job = LayoutJob::simple_singleline(text.to_string(), font.clone(), color);
+    job.wrap = TextWrapping::truncate_at_width(width.max(0.0));
+    painter.layout_job(job)
+}
 
 /// Draws `count` rows made by `row`, scrolling to `scroll_to` first when
 /// given.  `cursor` is the current row, which keys move from and which gets
@@ -283,7 +306,8 @@ pub fn tree(
                 }
                 // The detail and kind columns are at least their usual width
                 // and grow to fit longer text (a mesh's "48,004 triangles"),
-                // up to half the row between them; the label gives way.
+                // up to half the row between them.  Where that leaves too
+                // little for the label, the row goes without them.
                 let edge = rect.right() - 8.0;
                 let right = if size_w > 0.0 { edge - size_w - 10.0 } else { edge };
                 let room = (right - text_x) * 0.5;
@@ -291,40 +315,48 @@ pub fn tree(
                 let detail_w = detail_full.clamp(detail_min, room.max(detail_min));
                 let kind_full = weak_width(&r.kind);
                 let kind_w = kind_full.clamp(64.0, (room - detail_w).max(64.0));
-                let label_clip =
-                    Rect::from_min_max(pos2(text_x, rect.top()), pos2(right - detail_w - kind_w - 12.0, rect.bottom()));
-                painter.with_clip_rect(label_clip.intersect(painter.clip_rect())).text(
-                    pos2(text_x, rect.center().y),
-                    Align2::LEFT_CENTER,
-                    &r.label,
-                    font.clone(),
-                    fg,
-                );
-                // Right-aligned in its column, or, when it doesn't fit, from
-                // the column's start with the end cut off.
-                let column = |text: &str, full: f32, end: f32, width: f32| {
-                    let clip = Rect::from_min_max(pos2(end - width, rect.top()), pos2(end, rect.bottom()));
-                    let (at, align) = if full > width {
-                        (pos2(end - width, rect.center().y), Align2::LEFT_CENTER)
-                    } else {
-                        (pos2(end, rect.center().y), Align2::RIGHT_CENTER)
-                    };
-                    painter.with_clip_rect(clip.intersect(painter.clip_rect())).text(
-                        at,
-                        align,
-                        text,
-                        font.clone(),
-                        weak,
-                    );
+                let label_full = weak_width(&r.label);
+                // A column this row has nothing for takes no room from its
+                // label, except that the kind stays left of the details.
+                let has_kind = !r.kind.is_empty();
+                let kind_room = if has_kind { kind_w } else { 0.0 };
+                let detail_room = if has_kind || !r.detail.is_empty() { detail_w } else { 0.0 };
+                let (kind_fits, detail_fits) = columns_that_fit(right - text_x, label_full, kind_room, detail_room);
+                let show_kind = has_kind && kind_fits;
+                let show_detail = !r.detail.is_empty() && detail_fits;
+                let taken = match (show_kind, show_detail) {
+                    (true, _) => kind_w + detail_w + LABEL_GAP,
+                    (false, true) => detail_w + LABEL_GAP,
+                    (false, false) => 0.0,
                 };
-                if !r.kind.is_empty() {
-                    column(&r.kind, kind_full, right - detail_w - 6.0, kind_w);
+                let middle = |galley: &Galley| rect.center().y - galley.size().y / 2.0;
+                let label = elided(&painter, &r.label, &font, fg, right - taken - text_x);
+                let shortened = label.elided;
+                painter.galley(pos2(text_x, middle(&label)), label, fg);
+                // Right-aligned in its column, shortened when it doesn't fit.
+                let column = |text: &str, end: f32, width: f32| {
+                    let galley = elided(&painter, text, &font, weak, width + 0.5);
+                    painter.galley(pos2(end - galley.size().x, middle(&galley)), galley, weak);
+                };
+                if show_kind {
+                    column(&r.kind, right - detail_w - 6.0, kind_w);
                 }
-                if !r.detail.is_empty() {
-                    column(&r.detail, detail_full, right, detail_w);
+                if show_detail {
+                    column(&r.detail, right, detail_w);
                 }
                 if !r.size.is_empty() {
-                    column(&r.size, weak_width(&r.size), edge, size_w);
+                    column(&r.size, edge, size_w);
+                }
+                // Whatever the row had no room for is in its tooltip.
+                if shortened || (has_kind && !show_kind) || (!r.detail.is_empty() && !show_detail) {
+                    let facts: Vec<&str> = [&r.kind, &r.detail, &r.size]
+                        .into_iter()
+                        .map(String::as_str)
+                        .filter(|t| !t.is_empty())
+                        .collect();
+                    let text =
+                        if facts.is_empty() { r.label.clone() } else { format!("{}\n{}", r.label, facts.join(", ")) };
+                    response.on_hover_text(text);
                 }
                 if focused && cursor == Some(i) {
                     painter.rect_stroke(
