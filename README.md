@@ -63,7 +63,7 @@ Support varies by format.  For example, Slerp opens a SketchUp model in 3D, but 
 
 ## About
 
-Slerp is an early release.  Most testing has been on KDE Plasma, a Windows 11 virtual machine and one Mac.  [Report a bug](https://github.com/eric-frost/slerp/issues) with the Slerp version, operating system and steps to reproduce it.  Include a sample file only if it is suitable for public sharing.
+Slerp is an early release.  Most testing has been on KDE Plasma, a Windows 11 virtual machine and one Mac.  [Report a bug](https://github.com/eric-frost/slerp/issues) with the Slerp version, operating system and steps to reproduce it.  Include a sample file only if it is suitable for public sharing.  Report security problems [privately](SECURITY.md).
 
 I vibe coded Slerp.  I described the features and AI coding agents wrote all the code and tests.
 

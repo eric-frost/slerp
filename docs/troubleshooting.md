@@ -67,6 +67,6 @@ A panel control can take keyboard focus.  Click the main view or press **Esc** t
 
 ## Reporting a problem
 
-[Open an issue](https://github.com/eric-frost/slerp/issues) with the operating system, Slerp version, file type and steps to reproduce the problem.  For thumbnail problems, name the file manager and indicate whether the file opens in the viewer.  Share only files and screenshots suitable for a public issue.  Medical images can contain identifying information in the pixels as well as in the metadata.
+Report security problems [privately](../SECURITY.md).  [Open an issue](https://github.com/eric-frost/slerp/issues) with the operating system, Slerp version, file type and steps to reproduce the problem.  For thumbnail problems, name the file manager and indicate whether the file opens in the viewer.  Share only files and screenshots suitable for a public issue.  Medical images can contain identifying information in the pixels as well as in the metadata.
 
 [README](../README.md)
