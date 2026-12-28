@@ -5,6 +5,8 @@ Slerp adds file manager thumbnails and a viewer for 3D models, textures, game fi
 ## Changes since 0.2.2
 
 - **Finder thumbnails.**  Thumbnails fill the icon on Retina displays.  Earlier versions drew them at half size in the bottom-left corner.
+- **More Finder thumbnails.**  GIMP, Krita, OpenRaster, QOI and XPM files have Slerp thumbnails by default.
+- **File types in Finder.**  The **Kind** column names each format instead of showing "Game or 3D asset".
 - **Default apps on Windows.**  Installing Slerp no longer resets the default app for WMF, WMZ, EMF and JPEG XR files.  Slerp still makes their thumbnails.  Updating restores the previous defaults.
 - **Setup on Windows.**  The last page has a **Launch Slerp** option.
 - **Side panel.**  The clip list and **Contents** show more rows in small windows.  **Extract** and **Copy** are above their options, so they stay visible.
