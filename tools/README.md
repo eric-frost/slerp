@@ -114,6 +114,7 @@ deno run -A tools/glb-sweep.ts --slerp local/target/release/slerp --out local/gl
 | `third-party.ts [--check]` | Rewrites the generated half of `THIRD-PARTY.md`: the crates compiled into Slerp's programs for Linux, Windows and macOS, and each distinct licence text once with the copyright lines of the crates using it.  Run it after dependencies change; `build-linux.sh` refuses to package while it is stale. |
 | `format-list/` | Writes the format tables in `docs/formats.md` (between its `<!-- format-list: ... -->` markers; the notes around them are written by hand) and the website's format search list, `site/formats.json`, from the format table: `cargo run --manifest-path tools/format-list/Cargo.toml` (`-- --check` fails when it is stale). |
 | `readme-images.sh [SLERP]` | Makes the README's pictures in `docs/images/` from freely licensed corpus samples: a thumbnail sheet and four viewer screenshots, taken in a private Xvfb on lavapipe. |
+| `social-card.sh` | Draws `social-card.html` as `site/img/social/github.png`, the picture shown for links to the repository.  Upload it by hand under the repository's Settings > General > Social preview. |
 
 With rootless podman, keep its storage in a folder without ACLs (they break `cp -p` inside containers).  On systemd, the build container can run in a memory-capped slice, such as the `heavy-slerp.slice` that `tools/fuzz.sh` sets up:
 
