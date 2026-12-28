@@ -255,3 +255,32 @@ fn sniffing_and_formats() {
         assert_eq!(kind.format(&p).map(|f| f.id), Some(id), "{rel}");
     }
 }
+
+/// A picture's thumbnail stays transparent where the picture is, instead of
+/// turning black.
+#[test]
+fn thumbnails_keep_transparency() {
+    let dir = std::env::temp_dir().join(format!("slerp-transparent-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("dot.svg");
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="16" fill="#00f"/></svg>"##;
+    std::fs::write(&path, svg).unwrap();
+    let thumbnail = |path: &Path| match slerp_core::prepare_thumbnail(path, 64) {
+        Ok(slerp_core::Prepared::Done(img)) => img,
+        _ => panic!("{}: no thumbnail", path.display()),
+    };
+    let img = thumbnail(&path);
+    let pixel = |img: &Image8, x: u32, y: u32| {
+        let i = ((y * img.width + x) * 4) as usize;
+        [img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], img.pixels[i + 3]]
+    };
+    assert_eq!((img.width, pixel(&img, 0, 0)[3], pixel(&img, 32, 32)), (64, 0, [0, 0, 255, 255]));
+    std::fs::remove_dir_all(&dir).ok();
+    // An icon of many sizes shows the largest alone, not a grid of them.
+    let Some(dir) = corpus() else { return };
+    let icon = dir.join("icns/godot-tools/Project.icns");
+    if icon.is_file() {
+        let img = thumbnail(&icon);
+        assert_eq!((pixel(&img, 0, 0)[3], pixel(&img, 32, 32)[3]), (0, 255));
+    }
+}

@@ -585,9 +585,10 @@ pub fn strip_sky(scene: &mut scene::Scene) {
 /// Makes a thumbnail from an already loaded asset when no GPU is needed.
 pub fn prepare_asset(kind: Kind, asset: Asset, size: u32) -> Result<Prepared, ThumbError> {
     Ok(match asset {
-        // A stored preview keeps its transparency, as its app shows it
-        // (round icons, cut-out sprites), rather than turning black.
-        // Metafiles, Visio's thumbnails (metafiles) and documents draw on a
+        // Pictures and stored previews keep their transparency, as their apps
+        // show it (logos, round icons, cut-out sprites), rather than turning
+        // black.  Game textures don't, since their alpha is often a mask that
+        // would hide the colour.  Metafiles, Visio's thumbnails (metafiles) and documents draw on a
         // white page, as Windows shows them, so their black lines stay
         // visible.
         Asset::Image(tex)
@@ -598,13 +599,22 @@ pub fn prepare_asset(kind: Kind, asset: Asset, size: u32) -> Result<Prepared, Th
         {
             Prepared::Done(slerp_textures::thumbnail(&on_white(&tex), size))
         }
-        Asset::Image(tex) if matches!(kind, Kind::Preview(_)) => {
+        Asset::Image(tex) if matches!(kind, Kind::Preview(_) | Kind::Image(_) | Kind::Paint(_) | Kind::Svg) => {
             Prepared::Done(with_alpha(&tex, slerp_textures::thumbnail(&tex, size)))
         }
         Asset::Image(tex) => Prepared::Done(slerp_textures::thumbnail(&tex, size)),
         Asset::Gallery(items) => {
             if items.is_empty() {
                 return Err(ThumbError::Empty);
+            }
+            // An icon shows its largest picture, as the desktops do.
+            if let Kind::Image(slerp_images::ImageFormat::Ico | slerp_images::ImageFormat::Icns) = kind {
+                let area = |i: &&NamedImage| u64::from(i.texture.width()) * u64::from(i.texture.height());
+                // The first of equals, which comes before its dark variant.
+                if let Some(largest) = items.iter().rev().max_by_key(area) {
+                    let tex = &largest.texture;
+                    return Ok(Prepared::Done(with_alpha(tex, slerp_textures::thumbnail(tex, size))));
+                }
             }
             // A Doom WAD or archive shows its title screen; texture packs
             // show a grid.
