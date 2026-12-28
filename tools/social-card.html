@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- The picture GitHub, X and chat programs show for a link to the
+     repository.  tools/social-card.sh draws it as
+     site/img/social/github.png.  The first column shows a file as a file
+     manager without Slerp does; the picture beside it is the same file. -->
+<meta charset="utf-8">
+<style>
+	* { margin: 0; box-sizing: border-box }
+	body { width: 1280px; height: 640px; overflow: hidden; background: #14161a; color: #f4f2ee;
+		font-family: "IBM Plex Sans", sans-serif; display: flex; align-items: center }
+	.text { width: 432px; padding-left: 56px; flex: none }
+	h1 { font-size: 132px; font-weight: 700; letter-spacing: -4px; line-height: 1 }
+	h2 { font-size: 43px; font-weight: 600; line-height: 1.18; margin-top: 26px }
+	p { font-size: 27px; line-height: 1.36; color: #b9b6b0; margin-top: 26px }
+	.grid { display: grid; grid-template-columns: repeat(4, 194px); gap: 14px; margin-left: 18px }
+	.tile { width: 194px; height: 194px; border-radius: 18px; background: #262a32; display: grid; place-items: center; overflow: hidden }
+	.tile img { width: 178px; height: 178px; object-fit: contain; transform: scale(var(--zoom, 1.15)) }
+	.tile.fill img { width: 194px; height: 194px; object-fit: cover; transform: none }
+	.tile.zoom { --zoom: 1.4 }
+	.file { background: none }
+	.file svg { width: 128px; height: 160px }
+	.file text { font: 600 27px "IBM Plex Sans", sans-serif; fill: #d8dbe1; text-anchor: middle }
+</style>
+<div class="text">
+	<h1>Slerp</h1>
+	<h2>See what's inside your files</h2>
+	<p>Thumbnails and a viewer<br>for about 200 formats</p>
+	<p>Free and open source for<br>Windows, macOS and Linux</p>
+</div>
+<div class="grid"></div>
+<script>
+	const rows = [['.glb', 'robot', 'brain fill', 'knight zoom'], ['.wad', 'freedoom fill', 'island zoom', 'demon zoom'], ['.gcode', 'gcode', 'boombox', 'bricks']];
+	const file = ext => `<div class="tile file"><svg viewBox="0 0 128 160"><path d="M10 0H86L128 42V150a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0Z" fill="#4a505c"/><path d="M86 0L128 42H94a8 8 0 0 1-8-8Z" fill="#6b7280"/><text x="64" y="112">${ext}</text></svg></div>`;
+	document.querySelector('.grid').innerHTML = rows.flat().map(t => {
+		if (t[0] === '.') return file(t);
+		const [name, fill = ''] = t.split(' ');
+		return `<div class="tile ${fill}"><img src="../site/img/thumbs/${name}.webp"></div>`;
+	}).join('');
+</script>
