@@ -1814,8 +1814,8 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
     let Some(state) = &mut v.contents else { return };
     state.thumbs.ensure_placeholder(ui.ctx());
 
-    // 1. The title and the search box.
-    ui.label(egui::RichText::new("Contents").text_style(heading2()));
+    // 1. A line about the file and the search box.  The tab above names the
+    //    panel.
     ui.add(
         egui::Label::new(
             egui::RichText::new(format!("{}, {}", state.contents.label(), count_words(state.contents.items().len())))
@@ -1854,9 +1854,9 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
 
     // 2. The tree takes the panel's height but for what is below it (the
     //    selection's summary, the buttons and the item's facts, measured in
-    //    the last frame), and never less than 40% of it.
+    //    the last frame), and never less than half of it.
     let room = ui.available_height();
-    let tree_height = (room - state.below_tree - ui.spacing().item_spacing.y).max(room * 0.4).max(120.0).min(room);
+    let tree_height = (room - state.below_tree - ui.spacing().item_spacing.y).max(room * 0.5).max(120.0).min(room);
     let rows = state.rows.len();
     let cursor_row = state.selection.cursor.and_then(|c| state.rows.iter().position(|&r| r == c));
     let scroll_to = state.scroll_to.take();
@@ -1955,7 +1955,7 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
     }
     shown = shown.or(shown_node);
 
-    // 4. Below the tree: what is selected, the format, the buttons and the
+    // 4. Below the tree: what is selected, the buttons, the format and the
     //    item's facts, in one area that scrolls only when the window is too
     //    short for them all.  Its full height sets the tree's room next
     //    frame; a change asks for that frame.
@@ -1965,7 +1965,7 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
         .max_height(below_room)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            // 4. What is selected, the format, and the buttons.
+            // 4. What is selected, the buttons, and how to save it.
             ui.add_space(4.0);
             let picked = state.selected_items();
             let summary = match (state.selection.set.len(), picked.len()) {
@@ -1973,7 +1973,6 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
                 (1, _) => selection_line(state),
                 (_, n) => format!("{} selected, {n} item{}", state.selection.set.len(), if n == 1 { "" } else { "s" }),
             };
-            ui.add(egui::Label::new(egui::RichText::new(summary).weak()).wrap());
             // Only the formats the items Extract would write can be saved as; with
             // nothing selected, that is every item.
             let targets: Vec<&slerp_core::contents::Item> = if picked.is_empty() {
@@ -1985,6 +1984,40 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
             if !choices.contains(&state.format) {
                 state.format = Format::Auto;
             }
+            // The choices below say most of a long line again, so it gets one
+            // line there, and pointing at it shows the rest.
+            let summary = egui::Label::new(egui::RichText::new(summary).weak());
+            ui.add(if choices.is_empty() { summary.wrap() } else { summary.truncate() });
+            // The buttons come before their options, so a short window cuts off
+            // options rather than Extract.
+            ui.horizontal_wrapped(|ui| {
+                let busy = state.working.is_some();
+                let label = if state.selection.set.is_empty() { "Extract All…" } else { "Extract…" };
+                if ui
+                    .add_enabled(!busy, egui::Button::new(label))
+                    .on_hover_text("Choose a folder to write the files to")
+                    .clicked()
+                {
+                    asked.push(Do::Extract);
+                }
+                if ui
+                    .add_enabled(!busy && !state.selection.set.is_empty(), egui::Button::new("Copy"))
+                    .on_hover_text(crate::keys("Copy the selection as files (Ctrl+C), then paste in a file manager"))
+                    .clicked()
+                {
+                    asked.push(Do::Copy);
+                }
+                let archive = state.contents.archive().filter(|_| state.contents.kind().is_none());
+                if let Some(editor) = archive.and_then(|a| Editor::for_archive(a.kind()))
+                    && programs().contains_key(&editor)
+                    && ui
+                        .button(format!("Open in {}", editor.name()))
+                        .on_hover_text("Edit the archive in another program")
+                        .clicked()
+                {
+                    asked.push(Do::OpenIn(editor));
+                }
+            });
             if !choices.is_empty() {
                 ui.horizontal(|ui| {
                     ui.label("Save as:");
@@ -2030,34 +2063,6 @@ pub(crate) fn contents(v: &mut Viewer, ui: &mut Ui) {
                     widgets::Choice::new("contents-ktx2", &mut state.ktx2, items).width(170.0).show(ui);
                 });
             }
-            ui.horizontal_wrapped(|ui| {
-                let busy = state.working.is_some();
-                let label = if state.selection.set.is_empty() { "Extract All…" } else { "Extract…" };
-                if ui
-                    .add_enabled(!busy, egui::Button::new(label))
-                    .on_hover_text("Choose a folder to write the files to")
-                    .clicked()
-                {
-                    asked.push(Do::Extract);
-                }
-                if ui
-                    .add_enabled(!busy && !state.selection.set.is_empty(), egui::Button::new("Copy"))
-                    .on_hover_text(crate::keys("Copy the selection as files (Ctrl+C), then paste in a file manager"))
-                    .clicked()
-                {
-                    asked.push(Do::Copy);
-                }
-                let archive = state.contents.archive().filter(|_| state.contents.kind().is_none());
-                if let Some(editor) = archive.and_then(|a| Editor::for_archive(a.kind()))
-                    && programs().contains_key(&editor)
-                    && ui
-                        .button(format!("Open in {}", editor.name()))
-                        .on_hover_text("Edit the archive in another program")
-                        .clicked()
-                {
-                    asked.push(Do::OpenIn(editor));
-                }
-            });
             if tree_focused {
                 ui.label(
                     egui::RichText::new(crate::keys("Arrows move, Space or Enter shows, Ctrl+C copies")).weak().small(),

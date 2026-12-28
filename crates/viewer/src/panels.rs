@@ -359,7 +359,7 @@ fn animation(
             });
             ui.end_row();
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             check(ui, &mut player.looping, "Loop");
             if check(ui, &mut player.root_motion, "Root motion")
                 .on_hover_text("Let the clip move the model; off keeps walks on the spot")
@@ -368,8 +368,9 @@ fn animation(
                 player.update_hold(scene);
                 *pose_dirty = true;
             }
+            check(ui, &mut look.overlays.skeleton, "Skeleton")
+                .on_hover_text("Show the skeleton.  Point at a joint to see its name");
         });
-        check(ui, &mut look.overlays.skeleton, "Show skeleton").on_hover_text("Point at a joint to see its name");
 
         // 2. Clips.
         ui.add_space(4.0);
@@ -385,8 +386,18 @@ fn animation(
             );
         }
         let filter = state.clip_filter.to_lowercase();
-        egui::ScrollArea::vertical().id_salt("clips").max_height(260.0).show(ui, |ui| {
+        // Half the panel, so a short window still shows the buttons below the
+        // list and a tall one shows more clips.
+        let height = (ui.clip_rect().height() * 0.5).max(200.0);
+        egui::ScrollArea::vertical().id_salt("clips").max_height(height).show(ui, |ui| {
             ui.set_width(ui.available_width());
+            // Rows as close together as in a file manager's list, rather
+            // than spaced like buttons.
+            let row = slerp_theme::palette(ui.ctx()).metrics.row_height;
+            let spacing = ui.spacing_mut();
+            spacing.item_spacing.y = 1.0;
+            spacing.interact_size.y = row;
+            spacing.button_padding.y = 2.0;
             let mut pick = None;
             let mut list = widgets::List::new(ui, "clips");
             for (i, a) in scene.animations.iter().enumerate() {
@@ -414,7 +425,7 @@ fn animation(
         });
     } else if !scene.skins.is_empty() {
         ui.label("This file has a skeleton but no clips.");
-        check(ui, &mut look.overlays.skeleton, "Show skeleton");
+        check(ui, &mut look.overlays.skeleton, "Skeleton").on_hover_text("Show the skeleton");
     }
     if *has_effects {
         check(ui, &mut look.animate_effects, "Animate liquids and sky");
