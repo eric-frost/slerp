@@ -789,7 +789,7 @@ pub fn describe(asset: &Asset) -> String {
                 sc.meshes.iter().flat_map(|m| &m.primitives).map(|p| p.targets.len()).max().unwrap_or(0);
             let _ = writeln!(
                 s,
-                "kind: {:?}\nnodes: {}\nmeshes: {}\nprimitives: {}\ntriangles: {}\nvertices: {}\nmaterials: {}\ntextures: {}\nskins: {} ({} joints)\nmorph targets: {}\nclips: {}",
+                "scene: {:?}\nnodes: {}\nmeshes: {}\nprimitives: {}\ntriangles: {}\nvertices: {}\nmaterials: {}\ntextures: {}\nskins: {} ({} joints)\nmorph targets: {}\nclips: {}",
                 sc.kind,
                 sc.nodes.len(),
                 sc.meshes.len(),

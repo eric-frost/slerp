@@ -274,7 +274,9 @@ fn contents(action: ContentsAction) -> Result<(), String> {
             for (item, why) in &report.skipped {
                 eprintln!("slerp: not written: {item}: {why}");
             }
-            println!("Wrote {} files ({} bytes) to {}", report.written.len(), report.bytes, out.display());
+            let count = report.written.len();
+            let files = if count == 1 { "file" } else { "files" };
+            println!("Wrote {count} {files} ({} bytes) to {}", report.bytes, out.display());
             if report.skipped.is_empty() {
                 Ok(())
             } else {
@@ -553,7 +555,8 @@ fn shell_registration(register: bool) -> Result<(), String> {
 }
 
 fn info(file: &std::path::Path, part: Option<&str>) -> Result<(), String> {
-    let kind = slerp_core::sniff_file(file).map_err(|e| e.to_string())?.ok_or("not a supported format")?;
+    let named = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
+    let kind = slerp_core::sniff_file(file).map_err(|e| named(&e))?.ok_or_else(|| named(&"not a supported format"))?;
     println!("kind: {kind:?}");
     if let slerp_core::Kind::Archive(_) = kind {
         // What the archive holds, which needs no pictures.
