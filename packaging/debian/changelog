@@ -1,3 +1,10 @@
+slerp (0.2.2-1) unstable; urgency=medium
+
+  * Space pauses playback after a slider is moved.
+  * Esc closes an open dialog on the first press.
+
+ -- Eric <9555559+eric-frost@users.noreply.github.com>  Mon, 28 Dec 2026 00:30:00 -0500
+
 slerp (0.2.1-1) unstable; urgency=medium
 
   * Space and Home work while the list of clips has the keyboard focus.

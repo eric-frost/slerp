@@ -2,13 +2,15 @@ Slerp adds file manager thumbnails and a viewer for 3D models, textures, game fi
 
 [Getting started](https://github.com/eric-frost/slerp/blob/main/docs/getting-started.md) | [Viewer guide](https://github.com/eric-frost/slerp/blob/main/docs/viewer.md) | [Report a problem](https://github.com/eric-frost/slerp/issues)
 
-## Changes since 0.2.0
+## Changes since 0.2.1
 
-- **Windows installer.**  Microsoft Defender reported the 0.2.0 installer as a trojan and deleted it.  This was a false detection caused by the installer's compression, which has changed.
-- **Uninstalling on Windows.**  The uninstaller also deletes the recent file list, caches and temporary files.
-- **Keyboard.**  **Space** pauses and **Home** resets the view after a clip is selected in the list.  **Esc** closes an open dialog.
-- **Contents.**  Names stay visible in a narrow panel.  The type and triangle count are hidden first and appear in a tooltip.
-- **File Types.**  On Windows, the list shows Slerp for files that open in Slerp without a chosen default app.
+- **Open by default on Windows.**  Applying this setting in File Types opens the Default apps page.  Earlier versions opened the Documents folder instead.
+- **Thumbnails on Windows.**  Photoshop, GIMP, Krita, OpenRaster, OpenEXR, SVG, TGA, QOI, JPEG 2000 and other images that Windows cannot preview have Slerp thumbnails by default.  To turn them off, use **Settings > File Types**.
+- **Transparent pictures.**  Thumbnails of SVG, QOI and other pictures keep their transparency instead of turning black.  Icon files show their largest picture.
+- **File types in Explorer.**  The **Type** column names each format instead of showing "Game or 3D asset".
+- **File Types on Windows.**  The list shows the name of the default app and the correct thumbnail provider.
+- **Removing the ZIP version.**  `slerp.exe unregister` also stops the background helper.
+- **Keyboard.**  **Space** pauses playback after a slider is moved.  **Esc** closes an open dialog on the first press.
 
 ## Windows 10 and 11 (x64)
 
