@@ -16,7 +16,7 @@ Slerp's installer is unsigned.  Check that the file came from the [Slerp release
 
 ## Opening Slerp on macOS
 
-The Mac app is signed locally and has no Apple notarization.  If macOS cannot verify the developer, first [check the download](#checking-a-download).  For a trusted copy, try opening the app once, then select **System Settings > Privacy & Security > Open Anyway** beside Slerp.  Confirm when prompted.  See [Apple's instructions](https://support.apple.com/en-us/102445).
+The Mac app is signed locally and has no Apple notarization.  If macOS cannot verify the developer, first [check the download](#checking-a-download).  For a trusted copy, try opening the app once, then select **System Settings > Privacy & Security > Open Anyway** beside Slerp.  Confirm and enter an administrator password.  See [Apple's instructions](https://support.apple.com/en-us/102445).
 
 ## Checking a download
 

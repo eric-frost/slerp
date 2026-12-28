@@ -19,7 +19,7 @@ macOS 11 or later on Apple Silicon.  Intel Macs are unsupported.
 1. Download [Slerp-macos-arm64.dmg](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-macos-arm64.dmg).
 2. Open the disk image and drag Slerp to **Applications**.
 3. Open Slerp from **Applications**.  The app is not notarized, so macOS blocks the first launch.  Close the message.
-4. Select **System Settings > Privacy & Security > Open Anyway** beside Slerp and confirm.  See [Opening Slerp on macOS](troubleshooting.md#opening-slerp-on-macos) for details.
+4. Select **System Settings > Privacy & Security > Open Anyway** beside Slerp.  Confirm and enter an administrator password.  See [Opening Slerp on macOS](troubleshooting.md#opening-slerp-on-macos) for details.
 
 The first launch registers the Quick Look extension.  Finder reserves some formats for its own thumbnail providers, including GLB and STL.  These files still open in Slerp.
 
