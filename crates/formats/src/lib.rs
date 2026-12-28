@@ -73,7 +73,9 @@ pub struct Format {
     /// Desktops that come with an app that opens the format, bits of
     /// [`KDE`], [`GNOME`], [`WINDOWS`] and [`MACOS`]: Slerp isn't offered in
     /// "Open with" there, since people already have one (PDF everywhere,
-    /// PostScript in Okular and GNOME's document viewers).
+    /// PostScript in Okular and GNOME's document viewers, metafiles in
+    /// Paint).  Windows also forgets which of its own apps opens a type when
+    /// another program is offered for it.
     pub viewers: u8,
     /// The Qt image plugin's treatment: a picture, a turning model, or not
     /// claimed (formats other Qt plugins read, or nothing a picture viewer

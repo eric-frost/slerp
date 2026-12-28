@@ -645,6 +645,11 @@ mod tests {
         // thumbnails; CorelDRAW and Visio get thumbnails, not "Open with".
         assert!(!sel.thumbnails.contains(&"gif") && sel.open_with.contains(&"gif"));
         assert!(sel.thumbnails.contains(&"vsdx") && !sel.open_with.contains(&"vsdx"));
+        // Paint opens metafiles and Photo Gallery JPEG XR.  Offering another
+        // program makes Windows forget those defaults, so Slerp isn't offered.
+        for ext in ["wmf", "wmz", "emf", "emz", "jxr", "wdp", "hdp"] {
+            assert!(!sel.open_with.contains(&ext), "{ext}");
+        }
         assert!(!sel.thumbnails.iter().chain(&sel.open_with).any(|e| e.contains('.')));
         let open = r"Software\Classes\.glb\OpenWithProgids";
         assert!(writes.iter().any(|w| w.key == open && w.name == "Slerp.glb" && w.data == Data::Empty));

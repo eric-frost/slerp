@@ -1377,6 +1377,7 @@ pub static FORMATS: &[Format] = &[
         category: Drawing,
         mime: &[extends("image/wmf", &["wmf"]), own("image/x-compressed-wmf", &["wmz"])],
         mac: Mac::Import(&[uti_for("com.microsoft.wmf", &["wmf"]), uti_for("com.microsoft.wmz", &["wmz"])]),
+        viewers: WINDOWS,
         others: WINDOWS,
         ..BASE
     },
@@ -1386,6 +1387,7 @@ pub static FORMATS: &[Format] = &[
         category: Drawing,
         mime: &[extends("image/emf", &["emf"]), own("image/x-compressed-emf", &["emz"])],
         mac: Mac::Import(&[uti_for("com.microsoft.emf", &["emf"]), uti_for("com.microsoft.emz", &["emz"])]),
+        viewers: WINDOWS,
         others: WINDOWS,
         ..BASE
     },
@@ -1547,6 +1549,7 @@ pub static FORMATS: &[Format] = &[
         category: Image,
         mime: &[sys("image/jxr", &["jxr", "wdp", "hdp"])],
         mac: Mac::Import(&[uti("com.microsoft.hdphoto")]),
+        viewers: WINDOWS,
         others: WINDOWS,
         ..BASE
     },
