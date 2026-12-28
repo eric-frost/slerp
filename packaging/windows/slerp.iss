@@ -20,7 +20,9 @@
 ; installer can't have files replaced at the next restart.  So installing
 ; renames programs that are in use to <name>.<n>.old before copying the new
 ; ones in, and uninstalling moves them into %TEMP%, on the same drive, so
-; that the folder goes away.  Leftovers that nothing holds any more are
+; that the folder goes away.  Uninstalling also deletes the history and
+; caches in %LOCALAPPDATA%\Slerp and keeps the settings in %APPDATA%\Slerp.
+; Leftovers that nothing holds any more are
 ; deleted at the next install.  Explorer goes on using the old DLL until it
 ; lets go of it; nothing here restarts Explorer.
 
@@ -212,7 +214,8 @@ begin
   end;
 end;
 
-{ Uninstalling: unregisters, then moves what is still in use into %TEMP%, so
+{ Uninstalling: unregisters, deletes the history (which names files opened),
+  the caches and the thumbnail handler's temporary files, then moves what is still in use into %TEMP%, so
   the folder can be removed.  Where %TEMP% is on another drive, the files
   stay in the folder under another name until the next install. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -228,10 +231,15 @@ begin
     if FileExists(Dir + '\slerp.exe') then
     begin
       if Exec(Dir + '\slerp.exe', 'unregister', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
-        Log('slerp.exe unregister succeeded')
+      begin
+        Log('slerp.exe unregister succeeded');
+        { Not after a failure: it also holds the record of what to restore. }
+        DelTree(ExpandConstant('{localappdata}\Slerp'), True, True, True);
+      end
       else
         Log('slerp.exe unregister failed with code ' + IntToStr(Code));
     end;
+    DelTree(GetTempDir + 'slerp-shell', True, True, True);
     Names := Programs;
     for I := 0 to GetArrayLength(Names) - 1 do
       if not MoveAside(Dir + '\' + Names[I], GetTempDir + 'slerp-' + Names[I] + '.') then

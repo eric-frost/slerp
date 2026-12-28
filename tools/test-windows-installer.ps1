@@ -57,6 +57,17 @@ $entry = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContin
 Check ($null -ne $entry) "Installed apps lists Slerp $($entry.DisplayVersion) by $($entry.Publisher)"
 if ($Keep) { exit 0 }
 
+# A viewer's history, a cache and a temporary file, which uninstalling deletes,
+# and settings, which it keeps.
+$local = Join-Path $env:LOCALAPPDATA 'Slerp'
+$temporary = Join-Path ([IO.Path]::GetTempPath()) 'slerp-shell'
+$settings = Join-Path $env:APPDATA 'Slerp'
+foreach ($dir in "$local\cache", $temporary, $settings) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+if (-not (Test-Path "$local\viewer.json")) { Set-Content "$local\viewer.json" '{}' }
+Set-Content "$local\cache\test.bin" 'x'
+Set-Content "$temporary\test.bin" 'x'
+Set-Content "$settings\installer-test.txt" 'x'
+
 # 3. The silent uninstall.  The uninstaller copies itself to %TEMP% and
 #    returns at once, so the folder is watched until it is gone.
 $uninstaller = $entry.UninstallString.Trim('"')
@@ -67,6 +78,10 @@ Check (-not (Test-Path $app)) "$app is gone"
 Check (-not (Test-Path "$classes\CLSID\$thumbnailClsid")) 'the thumbnail handler is unregistered'
 Check ($null -eq (Default "$classes\.glb\ShellEx\$handlerKey")) '.glb has no Slerp thumbnails'
 Check ((Default $ktx2) -eq $otherHandler) 'the other thumbnail handler of .ktx2 is back'
+Check (-not (Test-Path $local)) "the history and caches in $local are gone"
+Check (-not (Test-Path $temporary)) "$temporary is gone"
+Check (Test-Path "$settings\installer-test.txt") "the settings in $settings are kept"
+Remove-Item "$settings\installer-test.txt" -Force
 Check (-not (Test-Path $shortcut)) 'the Start menu entry is gone'
 Check (-not (Test-Path -LiteralPath $uninstallKey)) 'Installed apps no longer lists Slerp'
 Remove-Item -LiteralPath "$classes\.ktx2\ShellEx\$handlerKey" -Force
