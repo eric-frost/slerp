@@ -11,7 +11,7 @@
 
 pkgbase=slerp
 pkgname=(slerp slerp-qt-plugin)
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc='Thumbnailer and viewer for 3D models, textures, game assets and other graphics'
 arch=(x86_64 aarch64)

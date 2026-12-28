@@ -1,3 +1,11 @@
+slerp (0.2.1-1) unstable; urgency=medium
+
+  * Space and Home work while the list of clips has the keyboard focus.
+  * Keep names visible in the Contents panel.
+  * Esc closes an open dialog.
+
+ -- Eric <9555559+eric-frost@users.noreply.github.com>  Sun, 27 Dec 2026 21:30:00 -0500
+
 slerp (0.2.0-1) unstable; urgency=medium
 
   * Convert to OBJ, STL, PLY, JPEG, WebP, HDR, KTX2 and DDS.

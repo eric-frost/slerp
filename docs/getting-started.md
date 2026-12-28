@@ -34,24 +34,24 @@ Download the `slerp` package for the distribution and processor.  The separate [
 | Arch Linux | `-x86_64.pkg.tar.zst` | Use the tar archive |
 | Other distributions | `-linux-x86_64.tar.gz` | `-linux-aarch64.tar.gz` |
 
-Run the matching command in the download folder.  These examples use the x86_64 packages from [version 0.2.0](https://github.com/eric-frost/slerp/releases/tag/v0.2.0).  Substitute the downloaded filename for other versions or processors.
+Run the matching command in the download folder.  These examples use the x86_64 packages from [version 0.2.1](https://github.com/eric-frost/slerp/releases/tag/v0.2.1).  Substitute the downloaded filename for other versions or processors.
 
 **Debian and Ubuntu**
 
 ```sh
-sudo apt install ./slerp_0.2.0-1_amd64.deb
+sudo apt install ./slerp_0.2.1-1_amd64.deb
 ```
 
 **Fedora**
 
 ```sh
-sudo dnf install ./slerp-0.2.0-1.x86_64.rpm
+sudo dnf install ./slerp-0.2.1-1.x86_64.rpm
 ```
 
 **Arch Linux**
 
 ```sh
-sudo pacman -U ./slerp-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./slerp-0.2.1-1-x86_64.pkg.tar.zst
 ```
 
 **Other distributions**

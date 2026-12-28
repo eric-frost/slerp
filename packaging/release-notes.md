@@ -2,18 +2,17 @@ Slerp adds file manager thumbnails and a viewer for 3D models, textures, game fi
 
 [Getting started](https://github.com/eric-frost/slerp/blob/main/docs/getting-started.md) | [Viewer guide](https://github.com/eric-frost/slerp/blob/main/docs/viewer.md) | [Report a problem](https://github.com/eric-frost/slerp/issues)
 
-## Changes since 0.1.0
+## Changes since 0.2.0
 
-- **Conversion.**  Save models as OBJ, STL or PLY, and images as JPEG, WebP, Radiance HDR, KTX2 or DDS.  Version 0.1.0 wrote only GLB from `slerp convert`.
-- **Open Recent.**  The File menu lists the last 10 files.
-- **Antialiasing.**  Choose off, 4x or 8x under **Settings > Antialiasing**.  Leaves, fences and hair have smoother edges.
-- **Contents.**  The panel shows the size of each texture, mesh and animation, and what it is made of.
-- **File Types.**  The settings open in a separate window with a tab for each category.
-- **Command line.**  `--pictures png` replaces the `--png` option of `slerp convert`.
+- **Windows installer.**  Microsoft Defender reported the 0.2.0 installer as a trojan and deleted it.  This was a false detection caused by the installer's compression, which has changed.
+- **Uninstalling on Windows.**  The uninstaller also deletes the recent file list, caches and temporary files.
+- **Keyboard.**  **Space** pauses and **Home** resets the view after a clip is selected in the list.  **Esc** closes an open dialog.
+- **Contents.**  Names stay visible in a narrow panel.  The type and triangle count are hidden first and appear in a tooltip.
+- **File Types.**  On Windows, the list shows Slerp for files that open in Slerp without a chosen default app.
 
 ## Windows 10 and 11 (x64)
 
-Run `Slerp-Setup-windows-x64.exe`.  It installs Slerp for the current user and adds Explorer thumbnails.  The installer is unsigned.  Windows may [display a warning or block installation](https://github.com/eric-frost/slerp/blob/main/docs/troubleshooting.md#windows-blocks-the-installer).
+Run `Slerp-Setup-windows-x64.exe`.  It installs Slerp for the current user and adds Explorer thumbnails.  The installer is unsigned.  Edge and Windows may each [display a warning or block installation](https://github.com/eric-frost/slerp/blob/main/docs/troubleshooting.md#windows-blocks-the-installer).
 
 For manual installation, download `Slerp-windows-x64.zip` and follow `README.txt`.
 
@@ -36,7 +35,7 @@ See [Linux installation](https://github.com/eric-frost/slerp/blob/main/docs/gett
 
 ## Verifying downloads
 
-`SHA256SUMS` lists the checksums.  The GitHub CLI can verify the build attestation for a downloaded file.
+`SHA256SUMS` lists the checksums.  The GitHub CLI (version 2.49 or later) can verify the build attestation for a downloaded file.
 
 ```sh
 gh attestation verify Slerp-Setup-windows-x64.exe --repo eric-frost/slerp
