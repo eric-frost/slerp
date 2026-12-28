@@ -39,14 +39,17 @@ final class ThumbnailProvider: QLThumbnailProvider {
             "\(name, privacy: .public): \(picture.width)x\(picture.height) in \(milliseconds, format: .fixed(precision: 1)) ms"
         )
 
-        // 2. Quick Look scales the drawing by request.scale, so the size
-        //    is in points: the picture fitted inside the largest size.
+        // 2. The reply's size is in points: the picture fitted inside the
+        //    largest size.  The context Quick Look then hands over has that
+        //    size times the screen's scale and isn't scaled itself, so the
+        //    picture fills whatever area there is.  Drawn at the size in
+        //    points, it would cover a quarter of a Retina thumbnail.
         let fit = min(maximum.width / CGFloat(picture.width), maximum.height / CGFloat(picture.height))
         let size = CGSize(width: CGFloat(picture.width) * fit, height: CGFloat(picture.height) * fit)
         handler(
             QLThumbnailReply(contextSize: size) { context in
                 context.interpolationQuality = .high
-                context.draw(picture, in: CGRect(origin: .zero, size: size))
+                context.draw(picture, in: context.boundingBoxOfClipPath)
                 return true
             }, nil)
     }
