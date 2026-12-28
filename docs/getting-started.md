@@ -7,7 +7,7 @@
 Windows 10 or 11, x64.
 
 1. Download [Slerp-Setup-windows-x64.exe](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-Setup-windows-x64.exe).
-2. Run the installer.  The installer is unsigned and Windows may [display a warning](troubleshooting.md#windows-blocks-the-installer).
+2. Run the installer.  The installer is unsigned.  Edge and Windows may each [display a warning](troubleshooting.md#windows-blocks-the-installer) before it runs.
 3. Open Slerp from the Start menu or select **Open with > Slerp** in Explorer.
 
 The installer adds Explorer thumbnails and installs Slerp for the current user.  It requires no administrator rights.  For manual installation, see the [Windows ZIP instructions](platforms.md#windows-zip).
@@ -18,7 +18,8 @@ macOS 11 or later on Apple Silicon.  Intel Macs are unsupported.
 
 1. Download [Slerp-macos-arm64.dmg](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-macos-arm64.dmg).
 2. Open the disk image and drag Slerp to **Applications**.
-3. Open Slerp from **Applications**.  The app is not notarized.  If macOS blocks it, see [Opening Slerp on macOS](troubleshooting.md#opening-slerp-on-macos).
+3. Open Slerp from **Applications**.  The app is not notarized, so macOS blocks the first launch.  Close the message.
+4. Select **System Settings > Privacy & Security > Open Anyway** beside Slerp and confirm.  See [Opening Slerp on macOS](troubleshooting.md#opening-slerp-on-macos) for details.
 
 The first launch registers the Quick Look extension.  Finder reserves some formats for its own thumbnail providers, including GLB and STL.  These files still open in Slerp.
 
@@ -69,7 +70,7 @@ GNOME Files, Nemo, Caja, Thunar and PCManFM-Qt normally detect the thumbnailer a
 
 ## First model
 
-1. Download [RobotExpressive.glb](https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/models/gltf/RobotExpressive/RobotExpressive.glb) (~500 KB).  Open it in Slerp.
+1. Download [RobotExpressive.glb](https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/models/gltf/RobotExpressive/RobotExpressive.glb) (~500 KB).  Open it in Slerp.  Finder on macOS shows a generic icon for GLB files.  To check Finder thumbnails, download [Samba Dancing.fbx](https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/models/fbx/Samba%20Dancing.fbx) (~3.7 MB).
 2. Drag the model to rotate it.  Scroll to zoom.  Press **Home** to reset the view.
 3. In **Controls > Animation > Clips**, select **Dance**.  The robot starts dancing.  Press **Space** to pause or resume.
 4. Expand **Morph Targets** and adjust **Angry** or **Surprised** to change the expression.

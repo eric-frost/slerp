@@ -29,7 +29,7 @@ On KDE, `slerp associate --replace-kde on dds` disables the competing plugin in 
 
 `slerp associate --reset` restores the previous desktop settings where Slerp still controls them.  It preserves later changes by other programs.  The saved choices remain in `file-types.jsonc`.  Run `slerp associate --apply` to apply them again.
 
-Run the reset command before uninstalling to undo custom file associations.  Restart Dolphin after changing its preview settings.
+On Linux, run the reset command before uninstalling to undo custom file associations.  Restart Dolphin after changing its preview settings.
 
 ## Configuration files
 

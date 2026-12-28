@@ -4,7 +4,13 @@
 
 ## Windows blocks the installer
 
-Slerp's installer is unsigned.  If SmartScreen displays "Windows protected your PC", check that the file came from the [Slerp release page](https://github.com/eric-frost/slerp/releases/latest).  Select **More info** to review the program name.  Choose **Run anyway** only if the source is trusted.
+Slerp's installer is unsigned.  Check that the file came from the [Slerp release page](https://github.com/eric-frost/slerp/releases/latest) before continuing past a warning.
+
+**Microsoft Edge** may report that the file "isn't commonly downloaded".  Point to the file in the Downloads list, select **...** and choose **Keep**.  In the next message, open the arrow beside **Delete** and select **Keep anyway**.
+
+**SmartScreen** may display "Windows protected your PC" when the installer starts, or when a program from the ZIP starts.  Select **More info** to review the program name, then **Run anyway**.
+
+**Microsoft Defender** reported the version 0.2.0 installer as `Trojan:Win32/Wacatac.B!ml`.  This was a false detection caused by the installer's compression.  Later versions use different compression.  [Report the problem](https://github.com/eric-frost/slerp/issues) if Defender blocks a newer version.
 
 [Smart App Control](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) or an organization policy may block the installer without offering that option.
 
@@ -14,7 +20,7 @@ The Mac app is signed locally and has no Apple notarization.  If macOS cannot ve
 
 ## Checking a download
 
-Each [release](https://github.com/eric-frost/slerp/releases/latest) includes `SHA256SUMS`.  Compare the checksum for the downloaded file with its entry in that list.  The GitHub CLI can also verify that the project's release workflow built the file.  Replace the filename below with the download to verify.
+Each [release](https://github.com/eric-frost/slerp/releases/latest) includes `SHA256SUMS`.  Compare the checksum for the downloaded file with its entry in that list.  The GitHub CLI (version 2.49 or later) can also verify that the project's release workflow built the file.  Replace the filename below with the download to verify.
 
 ```sh
 gh attestation verify Slerp-Setup-windows-x64.exe --repo eric-frost/slerp
@@ -63,7 +69,7 @@ HEIC requires the system's libheif.  PostScript and EPS without a saved preview 
 
 ## Keyboard shortcuts stop working
 
-A panel control can take keyboard focus.  Click the main view or press **Esc** to return focus.  Press **F1** for shortcuts.  Use **View > Reset Panel Layout** to restore the original tabs.
+A panel control can take keyboard focus.  The clip list uses only the arrow keys, **Page Up**, **Page Down** and **End**.  Other controls also use keys such as **Space** and **Home**.  Click the main view or press **Esc** to return focus.  Press **F1** for shortcuts.  Use **View > Reset Panel Layout** to restore the original tabs.
 
 ## Reporting a problem
 

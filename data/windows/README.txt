@@ -8,7 +8,7 @@ Installer
 
 Run Slerp-Setup-windows-x64.exe.  The installer registers Slerp for the current user.  Open the program from the Start menu or select Open with > Slerp in Explorer.
 
-To uninstall, open Settings > Apps, select Slerp and choose Uninstall.
+To uninstall, open Settings > Apps, select Slerp and choose Uninstall.  Settings remain in %APPDATA%\Slerp.
 
 ZIP archive
 -----------
@@ -17,6 +17,8 @@ ZIP archive
 2. Open PowerShell in that folder and run the following command.
 
    .\slerp.exe register
+
+   The programs are unsigned.  If Windows displays "Windows protected your PC", select More info and then Run anyway.
 
 3. Press F5 in Explorer to refresh thumbnails.  Register again if the folder moves.
 

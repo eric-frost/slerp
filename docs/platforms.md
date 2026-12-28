@@ -9,7 +9,7 @@ The installer places Slerp in `%LOCALAPPDATA%\Programs\Slerp`.  It adds a Start 
 ## Windows ZIP
 
 1. Download [Slerp-windows-x64.zip](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-windows-x64.zip).  Extract the files into a permanent folder.
-2. Open PowerShell in that folder and run `.\slerp.exe register`.  No administrator rights are required.
+2. Open PowerShell in that folder and run `.\slerp.exe register`.  No administrator rights are required.  The programs are unsigned and Windows may [display a warning](troubleshooting.md#windows-blocks-the-installer).
 3. Refresh Explorer with **F5**.  Register again if the folder moves.
 
 Keep these three files together.
@@ -32,7 +32,7 @@ Use **Get Info > Open with** to choose an application for a file type.  **System
 
 ## Updates and removal
 
-Run `slerp associate --reset` before removal to [restore previous file associations](settings.md#restoring-previous-settings).  Use the [executable path](command-line.md#executable) for the platform.
+On Linux, run `slerp associate --reset` before removal to [restore previous file associations](settings.md#restoring-previous-settings).  On Windows, the uninstaller and `slerp.exe unregister` restore them.
 
 | Installation | Update | Remove |
 |---|---|---|
@@ -41,6 +41,14 @@ Run `slerp associate --reset` before removal to [restore previous file associati
 | macOS disk image | Quit Slerp.  Replace the app in **Applications** and open it once. | Move Slerp from **Applications** to the Trash. |
 | Linux packages | Install the updated packages.  Repeat the [Dolphin setup](getting-started.md#dolphin) for new formats. | Remove `slerp` and the optional `slerp-qt-plugin` with the package manager. |
 | Linux tar archive | Run the new installer with the original prefix. | Run `sudo ./install.sh --uninstall` from the extracted archive.  Include `--prefix /usr` if used at installation. |
+
+### Remaining files
+
+The Windows uninstaller deletes the recent file list and caches in `%LOCALAPPDATA%\Slerp`.  Settings remain in `%APPDATA%\Slerp`.  If Explorer is using the thumbnail handler, the uninstaller moves it to `%TEMP%` as `slerp-slerp_shell.dll.1.old` (about 60 MB).  Delete this file after signing out and back in.  Installing Slerp again also deletes it.
+
+Removing the Windows ZIP leaves both `Slerp` folders.
+
+On Linux, removing the package leaves settings in `~/.config/slerp`, the recent file list in `~/.local/state/slerp` and caches in `~/.cache/slerp`.
 
 On macOS, removing the app leaves its settings in `~/Library/Application Support/Slerp` and the extension's data in `~/Library/Containers/com.slerp3d.Slerp.Thumbnails`.
 

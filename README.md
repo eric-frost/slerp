@@ -2,7 +2,7 @@
 
 Slerp is a free, open source viewer for 3D models, textures, game files and images.  It adds thumbnails to Windows Explorer, macOS Finder and Linux file managers.  It reads about **200 formats**.
 
-**[Download Slerp](https://github.com/eric-frost/slerp/releases/latest)**  |  [Installation](docs/getting-started.md)  |  [Supported formats](#supported-formats)  |  [Online documentation](https://github.com/eric-frost/slerp#documentation)
+**Download for [Windows](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-Setup-windows-x64.exe), [macOS](https://github.com/eric-frost/slerp/releases/latest/download/Slerp-macos-arm64.dmg) or [Linux](docs/getting-started.md#linux)**  |  [Installation](docs/getting-started.md)  |  [Supported formats](#supported-formats)  |  [Online documentation](https://github.com/eric-frost/slerp#documentation)
 
 | Dolphin without Slerp | The same folder with Slerp |
 |---|---|
