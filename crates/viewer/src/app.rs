@@ -119,8 +119,11 @@ pub enum Action {
     /// Samples per pixel for 3D scenes (Settings menu;
     /// `viewerAntialiasing` in the config file).
     SetAntialiasing(u32),
-    /// Opens this file (a DICOM series' slice, a DICOMDIR's image).
+    /// Opens this file (File > Open Recent, a DICOM series' slice, a
+    /// DICOMDIR's image).
     OpenFile(PathBuf),
+    /// File > Open Recent > Clear List.
+    ClearRecent,
     /// The Contents panel's buttons: extract, copy, open in an editor.
     Contents(contents_view::Do),
     /// Opens Settings > File Types.
@@ -549,6 +552,11 @@ impl Viewer {
         if let Some(dir) = doc.path.parent().filter(|_| doc.origin.is_none()) {
             self.saved.last_folder = Some(dir.to_path_buf());
         }
+        // Files of their own, not an archive's entries.
+        if doc.origin.is_none() {
+            self.saved.add_file(&doc.path);
+            self.saved.save();
+        }
         self.failed = None;
         self.hover = None;
         self.ui.thumbs.clear();
@@ -749,6 +757,10 @@ impl Viewer {
             }
             Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::OpenFile(path) => self.open(path),
+            Action::ClearRecent => {
+                self.saved.recent_files.clear();
+                self.saved.save();
+            }
             Action::Contents(what) => contents_view::perform(self, what, frame),
             Action::StepSlice(delta) => {
                 if let Some(Document { content: Content::Volume(v), .. }) = &mut self.doc
@@ -1946,6 +1958,7 @@ impl Viewer {
         let has_doc = self.doc.is_some();
         let can_save_glb = save_glb::can_save(self.doc.as_ref());
         let libraries = self.libraries();
+        let recent_files = self.saved.recent_files.clone();
         let recent_env = self.saved.recent_environments.clone();
         let current_env = self.look.environment.clone();
         let actions = &mut self.actions;
@@ -1966,6 +1979,7 @@ impl Viewer {
                     if item(ui, "Open…", "Ctrl+O", true) {
                         actions.push(Action::Open);
                     }
+                    recent_menu(ui, &recent_files, actions);
                     if item(ui, "Reload", "F5", has_doc) {
                         actions.push(Action::Reload);
                     }
@@ -2769,6 +2783,34 @@ fn keep_alive_menu(ui: &mut egui::Ui, seconds: u64, actions: &mut Vec<Action>) {
         .on_hover_text("After the last window closes, keep Slerp loaded for this long, so the next file opens at once");
 }
 
+/// File ▸ Open Recent: the files opened last, by name, with their folder's
+/// name where two share one and the whole path on hover.  Files that are
+/// gone are greyed out.
+fn recent_menu(ui: &mut egui::Ui, files: &[PathBuf], actions: &mut Vec<Action>) {
+    ui.add_enabled_ui(!files.is_empty(), |ui| {
+        ui.menu_button("Open Recent", |ui| {
+            for path in files {
+                let name = short_name(path);
+                let shared = files.iter().filter(|p| short_name(p) == name).count() > 1;
+                let text = match path.parent().filter(|_| shared) {
+                    Some(dir) => format!("{name} — {}", short_name(dir)),
+                    None => name,
+                };
+                let full = path.display().to_string();
+                let gone = format!("{full} is no longer there");
+                let response = ui.add_enabled(path.exists(), egui::Button::new(text));
+                if response.on_hover_text(full).on_disabled_hover_text(gone).clicked() {
+                    actions.push(Action::OpenFile(path.clone()));
+                }
+            }
+            ui.separator();
+            if ui.button("Clear List").clicked() {
+                actions.push(Action::ClearRecent);
+            }
+        });
+    });
+}
+
 /// Settings ▸ Antialiasing: how many samples each pixel of a 3D scene is
 /// drawn from.  Choices the GPU can't draw with are greyed out.
 fn antialiasing_menu(ui: &mut egui::Ui, samples: u32, most: u32, actions: &mut Vec<Action>) {
@@ -2777,7 +2819,8 @@ fn antialiasing_menu(ui: &mut egui::Ui, samples: u32, most: u32, actions: &mut V
         for (n, text) in CHOICES {
             let enabled = n <= most.max(1);
             let button = ui.add_enabled(enabled, widgets::RadioButton::new(samples == n, text));
-            if button.on_disabled_hover_text(format!("This GPU draws with at most {most} samples per pixel")).clicked() {
+            let limit = format!("This GPU draws with at most {most} samples per pixel");
+            if button.on_disabled_hover_text(limit).clicked() {
                 actions.push(Action::SetAntialiasing(n));
             }
         }

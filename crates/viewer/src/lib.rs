@@ -164,12 +164,12 @@
 //!
 //! # Remembered between runs
 //!
-//! `saved.rs` keeps, in `$XDG_STATE_HOME/slerp/viewer.json`: recent
-//! lighting and animation libraries, the last folder, whether the side
-//! panels are shown and where they are docked, the View menu's Always
-//! Reload and Esc Closes the Window, which panel sections are open
-//! (`sections`), and the display stretch last used for each linear-data
-//! format (FITS, XISF).
+//! `saved.rs` keeps, in `$XDG_STATE_HOME/slerp/viewer.json`: the ten
+//! files shown last (File > Open Recent), recent lighting and animation
+//! libraries, the last folder, whether the side panels are shown and
+//! where they are docked, the View menu's Always Reload and Esc Closes
+//! the Window, which panel sections are open (`sections`), and the
+//! display stretch last used for each linear-data format (FITS, XISF).
 //!
 //! # Starting quickly
 //!

@@ -1,5 +1,5 @@
-//! What the viewer remembers between runs: recent lighting pictures and
-//! animation libraries, the last folder a file was opened from, where the
+//! What the viewer remembers between runs: recent files, lighting pictures
+//! and animation libraries, the last folder a file was opened from, where the
 //! panels are docked, where the view sat in the window and which panel
 //! sections were showing, and the View menu's choices about reloading and
 //! Esc.  Kept in `$XDG_STATE_HOME/slerp/viewer.json` (normally
@@ -11,11 +11,16 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// How many recent lighting pictures and animation libraries are kept.
 const RECENT: usize = 8;
+/// How many recent files File > Open Recent lists.
+const RECENT_FILES: usize = 10;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Saved {
+    /// Files shown, newest first, for File > Open Recent.
+    pub recent_files: Vec<PathBuf>,
     pub recent_environments: Vec<PathBuf>,
     pub recent_libraries: Vec<PathBuf>,
     pub last_folder: Option<PathBuf>,
@@ -91,20 +96,24 @@ impl Saved {
         }
     }
 
+    pub fn add_file(&mut self, path: &Path) {
+        push_recent(&mut self.recent_files, path, RECENT_FILES);
+    }
+
     pub fn add_environment(&mut self, path: &Path) {
-        push_recent(&mut self.recent_environments, path);
+        push_recent(&mut self.recent_environments, path, RECENT);
     }
 
     pub fn add_library(&mut self, path: &Path) {
-        push_recent(&mut self.recent_libraries, path);
+        push_recent(&mut self.recent_libraries, path, RECENT);
     }
 }
 
-/// Moves `path` to the front of `list`, keeping it short.
-fn push_recent(list: &mut Vec<PathBuf>, path: &Path) {
+/// Moves `path` to the front of `list`, keeping at most `keep`.
+fn push_recent(list: &mut Vec<PathBuf>, path: &Path, keep: usize) {
     list.retain(|p| p != path);
     list.insert(0, path.to_path_buf());
-    list.truncate(RECENT);
+    list.truncate(keep);
 }
 
 #[cfg(test)]
@@ -124,5 +133,16 @@ mod tests {
         let json = serde_json::to_string(&s).unwrap();
         let back: Saved = serde_json::from_str(&json).unwrap();
         assert_eq!(back, s);
+    }
+
+    #[test]
+    fn ten_recent_files_are_kept() {
+        let mut s = Saved::default();
+        for i in 0..12 {
+            s.add_file(Path::new(&format!("/models/{i}.glb")));
+        }
+        assert_eq!(s.recent_files.len(), RECENT_FILES);
+        assert_eq!(s.recent_files[0], PathBuf::from("/models/11.glb"));
+        assert_eq!(s.recent_files[9], PathBuf::from("/models/2.glb"));
     }
 }
