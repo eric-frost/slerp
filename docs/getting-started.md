@@ -69,7 +69,7 @@ GNOME Files, Nemo, Caja, Thunar and PCManFM-Qt normally detect the thumbnailer a
 
 ## First model
 
-1. Download [RobotExpressive.glb](https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/models/gltf/RobotExpressive/RobotExpressive.glb) (about 500 KB).  Open it in Slerp.
+1. Download [RobotExpressive.glb](https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/models/gltf/RobotExpressive/RobotExpressive.glb) (~500 KB).  Open it in Slerp.
 2. Drag the model to rotate it.  Scroll to zoom.  Press **Home** to reset the view.
 3. In **Controls > Animation > Clips**, select **Dance**.  The robot starts dancing.  Press **Space** to pause or resume.
 4. Expand **Morph Targets** and adjust **Angry** or **Surprised** to change the expression.
