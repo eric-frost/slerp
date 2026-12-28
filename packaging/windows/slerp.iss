@@ -94,6 +94,10 @@ Source: "{#Source}\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 ; so a running viewer doesn't keep that folder from being removed.
 Name: "{autoprograms}\Slerp"; Filename: "{app}\slerpw.exe"; WorkingDir: "{%USERPROFILE}"; Comment: "View 3D models, textures and game files"
 
+[Run]
+; A box on the last page, checked.  Silent installs don't start the viewer.
+Filename: "{app}\slerpw.exe"; Description: "Launch Slerp"; WorkingDir: "{%USERPROFILE}"; Flags: nowait postinstall skipifsilent
+
 [UninstallDelete]
 ; The thumbnail handler's diagnostic log, when someone turned it on.
 Type: files; Name: "{app}\shell.log"
@@ -198,7 +202,8 @@ end;
 
 { The finished page says so when Explorer still had the old thumbnail
   handler loaded, before its last line ("Click Finish to exit Setup.").
-  The label is sized for the standard text, so it is made to grow. }
+  The label is sized for the standard text, so it is made to grow, and the
+  "Launch Slerp" box moves down with it. }
 procedure CurPageChanged(CurPageID: Integer);
 var
   Text: String;
@@ -210,7 +215,7 @@ begin
     StringChangeEx(Text, SetupMessage(msgClickFinish), 'Explorer may go on using the previous ' +
       'version''s thumbnails until you sign out and back in.' + #13#10#13#10 + SetupMessage(msgClickFinish), True);
     WizardForm.FinishedLabel.Caption := Text;
-    WizardForm.FinishedLabel.AdjustHeight;
+    WizardForm.RunList.Top := WizardForm.RunList.Top + WizardForm.FinishedLabel.AdjustHeight;
   end;
 end;
 
