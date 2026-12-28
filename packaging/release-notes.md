@@ -2,15 +2,12 @@ Slerp adds file manager thumbnails and a viewer for 3D models, textures, game fi
 
 [Getting started](https://github.com/eric-frost/slerp/blob/main/docs/getting-started.md) | [Viewer guide](https://github.com/eric-frost/slerp/blob/main/docs/viewer.md) | [Report a problem](https://github.com/eric-frost/slerp/issues)
 
-## Changes since 0.2.1
+## Changes since 0.2.2
 
-- **Open by default on Windows.**  Applying this setting in File Types opens the Default apps page.  Earlier versions opened the Documents folder instead.
-- **Thumbnails on Windows.**  Photoshop, GIMP, Krita, OpenRaster, OpenEXR, SVG, TGA, QOI, JPEG 2000 and other images that Windows cannot preview have Slerp thumbnails by default.  To turn them off, use **Settings > File Types**.
-- **Transparent pictures.**  Thumbnails of SVG, QOI and other pictures keep their transparency instead of turning black.  Icon files show their largest picture.
-- **File types in Explorer.**  The **Type** column names each format instead of showing "Game or 3D asset".
-- **File Types on Windows.**  The list shows the name of the default app and the correct thumbnail provider.
-- **Removing the ZIP version.**  `slerp.exe unregister` also stops the background helper.
-- **Keyboard.**  **Space** pauses playback after a slider is moved.  **Esc** closes an open dialog on the first press.
+- **Finder thumbnails.**  Thumbnails fill the icon on Retina displays.  Earlier versions drew them at half size in the bottom-left corner.
+- **Default apps on Windows.**  Installing Slerp no longer resets the default app for WMF, WMZ, EMF and JPEG XR files.  Slerp still makes their thumbnails.  Updating restores the previous defaults.
+- **Setup on Windows.**  The last page has a **Launch Slerp** option.
+- **Side panel.**  The clip list and **Contents** show more rows in small windows.  **Extract** and **Copy** are above their options, so they stay visible.
 
 ## Windows 10 and 11 (x64)
 
