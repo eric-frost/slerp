@@ -330,8 +330,14 @@ impl FileTypes {
             let widths = column_widths(ui.available_width() - 4.0 * ui.spacing().item_spacing.x);
             for (i, f) in formats.iter().enumerate() {
                 let status = self.status(f);
-                let thumbs_by = status.and_then(|s| s.thumbnails_by.clone()).unwrap_or_else(|| "nothing".into());
-                let opens_with = status.and_then(|s| s.opens_with.clone()).unwrap_or_else(|| "nothing".into());
+                let thumbs_by = match status.and_then(|s| s.thumbnails_by.as_deref()) {
+                    Some(program) => format!("Thumbnails by {program}"),
+                    None => "No thumbnails".to_string(),
+                };
+                let opens_with = match status.and_then(|s| s.opens_with.as_deref()) {
+                    Some(program) => format!("Opens with {program}"),
+                    None => "No default app".to_string(),
+                };
                 let notes: Vec<String> = status.map(|s| s.notes.clone()).unwrap_or_default();
                 let rivals: Vec<String> = status.map(|s| s.kde_rivals.clone()).unwrap_or_default();
                 let exts: Vec<String> = f
@@ -391,15 +397,9 @@ impl FileTypes {
                         }
                     });
                     cell(ui, widths[3], &mut |ui| {
-                        ui.add(
-                            egui::Label::new(egui::RichText::new(format!("Thumbnails by {thumbs_by}")).color(weak))
-                                .truncate(),
-                        );
+                        ui.add(egui::Label::new(egui::RichText::new(&thumbs_by).color(weak)).truncate());
                     });
-                    ui.add(
-                        egui::Label::new(egui::RichText::new(format!("Opens with {opens_with}")).color(weak))
-                            .truncate(),
-                    );
+                    ui.add(egui::Label::new(egui::RichText::new(&opens_with).color(weak)).truncate());
                 });
                 // Notes and the extra KDE choice, under the format.
                 if !notes.is_empty() || (!rivals.is_empty() && self.edit.thumbnails(f)) {

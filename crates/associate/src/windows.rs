@@ -418,18 +418,29 @@ mod windows_impl {
             .collect()
     }
 
-    /// The program the user chose for `.ext`, or the machine's.
+    /// The program that opens `.ext`: the one the user chose, else the
+    /// machine's, else the only one offered under "Open with", which Windows
+    /// uses without asking.
     fn default_program(ext: &str) -> Option<String> {
         let choice = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.{ext}\UserChoice");
         let prog = CURRENT_USER
             .open(&choice)
             .ok()
             .and_then(|k| k.get_string("ProgId").ok())
-            .or_else(|| read_root_string(&format!(".{ext}"), ""))?;
+            .or_else(|| read_root_string(&format!(".{ext}"), "").filter(|p| !p.is_empty()))
+            .or_else(|| only_open_with(ext))?;
         if prog == PROG_ID {
             return Some("Slerp".into());
         }
         Some(read_root_string(&prog, "FriendlyTypeName").or_else(|| read_root_string(&prog, "")).unwrap_or(prog))
+    }
+
+    /// The program under "Open with" for `.ext`, when there is exactly one.
+    fn only_open_with(ext: &str) -> Option<String> {
+        let key = CLASSES_ROOT.open(format!(r".{ext}\OpenWithProgids")).ok()?;
+        let mut programs = key.values().ok()?.map(|(name, _)| name).filter(|name| !name.is_empty());
+        let only = programs.next()?;
+        programs.next().is_none().then_some(only)
     }
 
     /// Opens Settings > Default apps on Slerp's page.

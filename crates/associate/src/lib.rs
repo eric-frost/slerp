@@ -166,7 +166,7 @@ pub fn limits() -> &'static [&'static str] {
     ];
     #[cfg(windows)]
     return &[
-        "Windows protects the default app with a hash only its Settings can write, so Slerp opens Settings > Default apps for you to choose it.",
+        "Windows lets only its own Settings change the default app.  Applying \"Open by default\" opens Settings > Default apps, where you choose Slerp.",
         "Explorer keeps thumbnails it has made; a type switched off shows its old thumbnails until Disk Cleanup clears the thumbnail cache.",
     ];
     #[cfg(target_os = "macos")]
