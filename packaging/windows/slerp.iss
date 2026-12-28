@@ -63,7 +63,10 @@ UninstallDisplayIcon={app}\slerp.exe
 UninstallDisplayName=Slerp
 WizardStyle=modern
 Compression=lzma2/ultra64
-SolidCompression=yes
+; Not solid: Microsoft Defender mistakes the solid lzma2/ultra64 installer of
+; 0.2.0 for a trojan (Wacatac.B!ml) and deletes it.  The same files packed
+; this way pass.  Scan every installer with Defender before publishing it.
+SolidCompression=no
 OutputDir=..\..\local\dist
 OutputBaseFilename=Slerp-Setup-windows-x64
 SetupLogging=yes
