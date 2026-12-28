@@ -126,8 +126,10 @@
 //! itself, as Qt's controls do (`slerp_theme::widgets`): the arrows step a
 //! combo box such as the Doom map picker without opening it, step a
 //! slider, move a list's or radio group's selection, and Space toggles a
-//! check box.  The mouse wheel over a combo box steps it too.  Escape, or a
-//! click in the view, gives the keys back to the view.
+//! check box.  The mouse wheel over a combo box steps it too.  A slider and
+//! the list of clips use only the keys that move them, so Space still pauses
+//! after one is clicked.  Escape, or a click in the view, gives the keys back
+//! to the view.
 //!
 //! In the orbit camera, drag to turn, Shift-drag or drag with the middle or
 //! right button to pan, scroll to move closer, and double-click a surface

@@ -239,8 +239,9 @@ pub struct Viewer {
     position: Option<(usize, usize)>,
     pointer_locked: bool,
     /// A panel control had the keyboard focus at the end of the last frame.
-    /// Escape then only takes the focus from it (egui drops it before the
-    /// frame), rather than also leaving full screen or closing the window.
+    /// Escape then takes the focus from it (egui drops it before the frame)
+    /// and closes an open dialog, rather than also leaving full screen or
+    /// closing the window.
     control_focused: bool,
     hover: Option<String>,
     started: Instant,
@@ -1222,12 +1223,13 @@ impl Viewer {
 
     /// Reads the keyboard.  Keys with Ctrl and function keys work
     /// anywhere; plain keys only while the view has focus (or nothing
-    /// does), so they don't fight sliders and text fields.  The list of
-    /// clips keeps only the keys that move through it.
+    /// does), so they don't fight sliders and text fields.  Sliders and the
+    /// list of clips keep only the keys that move them.
     fn shortcuts(&mut self, ctx: &egui::Context) {
         let view_keys = ctx.memory(|m| m.focused().is_none() || m.has_focus(self.view_id));
         let typing = ctx.egui_wants_keyboard_input() && !view_keys;
-        let clip_list = crate::panels::clip_list_focused(ctx);
+        let slider = widgets::slider_focused(ctx);
+        let shares_keys = slider || crate::panels::clip_list_focused(ctx);
         let ctrl = Modifiers::COMMAND;
         let ctrl_shift = Modifiers::COMMAND | Modifiers::SHIFT;
         let mut actions = Vec::new();
@@ -1298,9 +1300,9 @@ impl Viewer {
             }
             // The rest are plain keys, which a focused control (a combo box,
             // slider or list in the panels) uses itself: they apply only
-            // while the view has the focus, or nothing has.  A focused list of
-            // clips leaves the view all but the keys that move through it.
-            if (!view_keys || typing) && !clip_list {
+            // while the view has the focus, or nothing has.  A focused slider or
+            // list of clips leaves the view all but the keys that move it.
+            if (!view_keys || typing) && !shares_keys {
                 return;
             }
             // Views with Ctrl look from the opposite side, as Blender's
@@ -1326,11 +1328,14 @@ impl Viewer {
                 (Key::Backspace, Action::BackToGallery),
             ];
             for (key, action) in plain {
+                if slider && key == Key::Home {
+                    continue;
+                }
                 if i.consume_key(Modifiers::NONE, key) {
                     actions.push(action);
                 }
             }
-            if clip_list {
+            if shares_keys {
                 return;
             }
             let moving = [
@@ -1347,7 +1352,7 @@ impl Viewer {
                     actions.push(action);
                 }
             }
-            if i.consume_key(Modifiers::NONE, Key::Escape) && !self.control_focused {
+            if i.consume_key(Modifiers::NONE, Key::Escape) {
                 actions.push(Action::Escape);
             }
             if i.consume_key(Modifiers::NONE, Key::F6) {
@@ -1376,6 +1381,10 @@ impl Viewer {
         let dialogs = [&mut self.ui.shortcuts, &mut self.ui.about, &mut self.ui.shot.open];
         if dialogs.iter().any(|d| **d) {
             dialogs.into_iter().for_each(|d| *d = false);
+            return;
+        }
+        // From here on it first gives the keys back to the view.
+        if self.control_focused {
             return;
         }
         if let Some(t) = self.doc.as_mut().and_then(|d| d.texture_mut())

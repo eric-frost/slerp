@@ -366,7 +366,22 @@ pub fn slider(ui: &mut Ui, slider: egui::Slider<'_>) -> Response {
         response.request_focus();
     }
     ui.data_mut(|d| d.insert_temp(key, (response.id, length)));
+    if ui.memory(|m| m.focused()) == Some(response.id) {
+        ui.data_mut(|d| d.insert_temp(focused_slider(), response.id));
+    }
     response
+}
+
+/// Where [`slider`] keeps the last slider that had the keyboard focus.
+fn focused_slider() -> egui::Id {
+    egui::Id::new("slerp-focused-slider")
+}
+
+/// Whether the keyboard focus is on a [`slider`], which uses only the arrows,
+/// Page Up, Page Down, Home and End, for a caller that acts on other keys.
+pub fn slider_focused(ctx: &egui::Context) -> bool {
+    let slider: Option<egui::Id> = ctx.data(|d| d.get_temp(focused_slider()));
+    slider.is_some() && ctx.memory(|m| m.focused()) == slider
 }
 
 /// Turns the keys meant for the focused slider `id`, `length` points long,

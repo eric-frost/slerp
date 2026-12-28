@@ -1,7 +1,7 @@
 //! The form controls at the keyboard and mouse wheel, driven through egui
 //! input events frame by frame.
 
-use super::{CheckBox, Choice, List, TreeEvent, TreeRow, radio_group, slider, tree, wheel_hook};
+use super::{CheckBox, Choice, List, TreeEvent, TreeRow, radio_group, slider, slider_focused, tree, wheel_hook};
 use egui::{Context, Event, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput, Rect, Ui, pos2, vec2};
 
 /// One window of a fixed size, run a frame at a time.
@@ -179,6 +179,7 @@ fn focused_slider_takes_arrows_and_pages() {
     let rect = run(Vec::new(), &mut value);
     run(vec![key(Key::ArrowUp)], &mut value);
     assert_eq!(value, 50.0, "unfocused, the keys are left alone");
+    assert!(!slider_focused(&w.ctx));
     // A click quick enough to press and release within one frame focuses
     // it too.
     run(click(pos2(rect.left() + 100.0, rect.center().y)), &mut value);
@@ -207,6 +208,14 @@ fn focused_slider_takes_arrows_and_pages() {
     run(vec![key(Key::Home)], &mut value);
     assert_eq!(value, 0.0);
     assert!(w.focused().is_some(), "the vertical arrows don't move the focus away");
+    // Space is left for the caller, which can tell a slider has the focus.
+    assert!(slider_focused(&w.ctx));
+    let mut space = false;
+    w.frame(vec![key(Key::Space)], |ui| {
+        slider(ui, egui::Slider::new(&mut value, 0.0..=100.0));
+        space = ui.input(|i| i.key_pressed(Key::Space));
+    });
+    assert!(space && value == 0.0);
 }
 
 /// In a list, the arrows move the selection once a row has the focus, and
